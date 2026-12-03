@@ -29,6 +29,23 @@ const query = useQuery({
 
 /** Связь с локальной моделью проверяется постоянно: раз в 15 секунд, пока страница открыта. */
 useIntervalFn(() => void query.refetch(), 15_000)
+
+const KIND_LABELS: Readonly<Record<string, string>> = {
+  browser: "браузер",
+  inference: "генерация"
+}
+
+const kindLabel = (kind: string) => KIND_LABELS[kind] ?? kind
+
+/** Пустой список означает «без ограничений», а не «ничего». */
+const kindLabels = (kinds: ReadonlyArray<string>) =>
+  kinds.length === 0 ? "любые" : kinds.map(kindLabel).join(", ")
+
+const accountLabel = (id: string) =>
+  query.data.value?.accounts?.find((account) => account.id === id)?.label ?? id
+
+const accountLabels = (ids: ReadonlyArray<string>) =>
+  ids.length === 0 ? "все" : ids.map(accountLabel).join(", ")
 </script>
 
 <template>
@@ -86,7 +103,8 @@ useIntervalFn(() => void query.refetch(), 15_000)
         >
           <StatusBadge :value="h.online ? 'ok' : 'down'" raw />
           <span class="font-medium">{{ h.name }}</span>
-          <span class="text-muted-foreground">{{ h.kinds.join(", ") }}</span>
+          <span class="text-muted-foreground">задачи: {{ kindLabels(h.kinds) }}</span>
+          <span class="text-muted-foreground">аккаунты: {{ accountLabels(h.accounts) }}</span>
           <span class="text-muted-foreground">
             {{ h.lastSeenAt ? `последний опрос ${formatDate(h.lastSeenAt)}` : "ещё не опрашивал" }}
           </span>

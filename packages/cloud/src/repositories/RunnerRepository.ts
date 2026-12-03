@@ -1,4 +1,4 @@
-import type { AgentCatalog, AgentHarness, RunnerRegistration, JobKind } from "@otbor/contract"
+import { JobKind, type AgentCatalog, type AgentHarness, type RunnerRegistration } from "@otbor/contract"
 import { sql } from "drizzle-orm"
 import { Effect } from "effect"
 import { hashesEqual } from "../auth/runnerToken.ts"
@@ -10,6 +10,17 @@ import { runner, runnerAccount } from "../db/tables.ts"
  * only `RunnerRegister` can hand it to the caller, and it is never read back.
  */
 export type RunnerRecord = Omit<RunnerRegistration, "token">
+
+/** Все известные типы задач: пустой список в регистрации значит «любые». */
+const ALL_JOB_KINDS: ReadonlyArray<JobKind> = JobKind.literals
+
+/**
+ * Пустой список типов хранится в базе как есть (это «без ограничений»), но
+ * наружу раскрывается. Иначе интерфейс видит раннер без единого типа задач и
+ * считает браузерный драйвер незапущенным.
+ */
+const effectiveKinds = (kinds: ReadonlyArray<JobKind>): ReadonlyArray<JobKind> =>
+  kinds.length === 0 ? ALL_JOB_KINDS : kinds
 
 export const register = (
   tx: Executor,
@@ -68,7 +79,7 @@ export const register = (
     return {
       id: runnerId as RunnerRegistration["id"],
       name: row!.name,
-      kinds: row!.kinds as ReadonlyArray<JobKind>,
+      kinds: effectiveKinds(row!.kinds as ReadonlyArray<JobKind>),
       accounts: accounts.map((account) => account.hhAccountId as RunnerRegistration["accounts"][number]),
       lastSeenAt: (row!.lastSeenAt ?? new Date()).toISOString()
     }
@@ -130,7 +141,7 @@ export const find = (
     return {
       id: row.id as RunnerRegistration["id"],
       name: row.name,
-      kinds: row.kinds as ReadonlyArray<JobKind>,
+      kinds: effectiveKinds(row.kinds as ReadonlyArray<JobKind>),
       accounts: accounts.map((account) => account as RunnerRegistration["accounts"][number]),
       lastSeenAt: (row.lastSeenAt ?? new Date()).toISOString()
     }
@@ -184,7 +195,7 @@ export const statusList = (tx: Executor): RepoEffect<ReadonlyArray<RunnerStatusR
     return rows.map((row): RunnerStatusRow => ({
       id: row.id,
       name: row.name,
-      kinds: row.kinds as ReadonlyArray<JobKind>,
+      kinds: effectiveKinds(row.kinds as ReadonlyArray<JobKind>),
       accounts: links.filter((l) => l.runnerId === row.id).map((l) => l.hhAccountId),
       lastSeenAt: row.lastSeenAt === null ? null : row.lastSeenAt.toISOString(),
       online: row.tokenHash !== null && row.lastSeenAt !== null && now - row.lastSeenAt.getTime() < ONLINE_WINDOW_MS

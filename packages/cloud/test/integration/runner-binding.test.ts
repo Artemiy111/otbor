@@ -1,5 +1,8 @@
 /** Integration: runner-binding. See README.md for how to run. */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { Effect } from "effect"
+import { Database } from "../../src/db/Database.ts"
+import * as RunnerRepository from "../../src/repositories/RunnerRepository.ts"
 import {
   accountsFor,
   addAccount,
@@ -12,6 +15,7 @@ import {
   leaseNext,
   migrateTestDatabase,
   registerRunner,
+  runAs,
   seedTenant,
   serverUrl,
   testDatabaseUrl
@@ -44,6 +48,18 @@ if (!integrationEnabled || serverUrl === null) {
   }, 60_000)
 
   describe("runner binding", () => {
+    test("статус показывает все типы задач раннера без ограничений", async () => {
+      const tenant = await seedTenant("bind-all-kinds")
+      const all = await registerRunner(tenant.userId, [tenant.accountId], "all-kinds", [])
+      const browser = await registerRunner(tenant.userId, [], "browser-only", ["browser"])
+      const statuses = await runAs(tenant.userId, Effect.gen(function*() {
+        const database = yield* Database
+        return yield* database.asUser(tenant.userId, (tx) => RunnerRepository.statusList(tx))
+      }))
+      expect(statuses.find((row) => row.id === all.id)?.kinds).toEqual(["browser", "inference"])
+      expect(statuses.find((row) => row.id === browser.id)?.kinds).toEqual(["browser"])
+    })
+
     test("one runner binds two accounts, an account moves, leases follow bindings", async () => {
       const tenant = await seedTenant("bind")
       const second = await addAccount(tenant.userId, "bind-second")
