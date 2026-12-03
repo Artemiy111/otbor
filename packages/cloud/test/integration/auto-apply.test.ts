@@ -114,12 +114,21 @@ if (!enabled || serverUrl === null) {
     owner((tx) =>
       tx
         .execute(
-          sql`select id, status, idempotency_key from runner_jobs
+          sql`select id, status, idempotency_key, payload from runner_jobs
               where stage = 'inference' and hh_account_id = ${accountId}
                 and idempotency_key like 'autoapply:writing:%'
               order by created_at`
         )
-        .pipe(Effect.map((result) => result.rows as unknown as ReadonlyArray<{ id: string; status: string }>))
+        .pipe(
+          Effect.map(
+            (result) =>
+              result.rows as unknown as ReadonlyArray<{
+                id: string
+                status: string
+                payload: { prompt?: string } | null
+              }>
+          )
+        )
     )
 
   const submitCount = (applicationId: string) => support.countJobs(applicationId, "submit")
@@ -164,6 +173,7 @@ if (!enabled || serverUrl === null) {
       sortDirection: ApplyFilterRecord["sortDirection"]
       minPriority: number
       dailyLimit: number
+      writeLetter: boolean
     }>,
     resumeId?: string
   ) =>
@@ -372,6 +382,28 @@ if (!enabled || serverUrl === null) {
       })
       expect(await writingJobs(ctx.tenant.accountId)).toHaveLength(2)
       expect(b.vacancyId).not.toBe(a.vacancyId)
+    }, 120_000)
+
+    test("write letter off: questions are still answered and the prompt asks for no letter", async () => {
+      const ctx = await setup("aa-no-letter")
+      await configure(ctx, { autoMode: "drafts", writeLetter: false })
+      await decided(ctx, "aa-no-letter-a", 90)
+
+      expect((await tick(ctx.tenant.userId)).created).toBe(1)
+      expect(await readForms(ctx, responseHtml)).toBe(1)
+
+      // Вопросы формы есть, поэтому задача письма ставится: модель нужна для ответов.
+      expect(await tick(ctx.tenant.userId)).toMatchObject({ writingEnqueued: 1 })
+      const jobs = await writingJobs(ctx.tenant.accountId)
+      expect(jobs).toHaveLength(1)
+      expect(jobs[0]!.payload?.prompt).toContain("COVER LETTER: absent")
+
+      expect(await writeLetters(ctx, GOOD_DRAFT)).toBe(1)
+      expect(await tick(ctx.tenant.userId)).toMatchObject({ kitsSet: 1 })
+      const [row] = await applicationsOf(ctx.tenant.accountId)
+      const kit = await kitOf(row!.id)
+      expect(kit?.answers.length).toBeGreaterThanOrEqual(5)
+      expect(kit?.letter ?? null).toBeNull()
     }, 120_000)
 
     test("a drafts application becomes an auto application after the row switches to auto, and stops when it is off", async () => {

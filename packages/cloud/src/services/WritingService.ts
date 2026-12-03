@@ -36,6 +36,8 @@ export interface DraftInput {
   readonly model?: string
   readonly effort?: string
   readonly language?: WritingLanguageOption
+  /** false - письмо не писать, только ответы на вопросы формы. */
+  readonly writeLetter?: boolean
 }
 
 export interface ResumeInput {
@@ -55,6 +57,7 @@ export interface WritingServiceShape {
     readonly hhAccountId: string
     readonly resumeId?: string
     readonly length?: CoverLetterLength
+    readonly writeLetter?: boolean
   }) => Effect.Effect<
     { readonly system: string; readonly user: string; readonly promptVersion: string },
     ApiError
@@ -211,6 +214,8 @@ export class WritingService extends Context.Service<WritingService, WritingServi
           readonly hhAccountId: string
           readonly resumeId?: string
           readonly length?: CoverLetterLength
+          /** false - промпт просит только ответы, письмо пустое. */
+          readonly writeLetter?: boolean
         }
       ) =>
         Effect.gen(function*() {
@@ -269,7 +274,9 @@ export class WritingService extends Context.Service<WritingService, WritingServi
             applicant: hasName
               ? { firstName: accountRow.first_name ?? null, lastName: accountRow.last_name ?? null }
               : { firstName: accountRow.label ?? null },
-            coverLetter: form?.coverLetter ?? (letterRequired ? "required" : "optional"),
+            coverLetter: input.writeLetter === false
+              ? "absent"
+              : (form?.coverLetter ?? (letterRequired ? "required" : "optional")),
             ...(input.length === undefined ? {} : { length: input.length }),
             employment,
             profile,

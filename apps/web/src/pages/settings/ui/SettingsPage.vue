@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/sha
 import AnalysisToggleCard from "./AnalysisToggleCard.vue"
 import ApplySettingsCard from "./ApplySettingsCard.vue"
 import CaptchaSolverCard from "./CaptchaSolverCard.vue"
+import HarnessTogglesCard from "./HarnessTogglesCard.vue"
 import LocalModelsCard from "./LocalModelsCard.vue"
 import ProxyCard from "./ProxyCard.vue"
 import { PageHeader } from "@/widgets/page-header"
@@ -38,6 +39,7 @@ import { PageHeader } from "@/widgets/page-header"
         <section class="space-y-3" aria-labelledby="settings-models">
           <h2 id="settings-models" class="text-base font-semibold">Модели и капча</h2>
           <AnalysisToggleCard />
+          <HarnessTogglesCard />
           <LocalModelsCard />
           <CaptchaSolverCard />
         </section>

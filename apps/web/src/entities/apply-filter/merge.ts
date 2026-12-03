@@ -33,6 +33,8 @@ export interface AutoSettingsValues {
   readonly minPriority: number
   /** Автоотправка только с сопроводительным письмом. */
   readonly requireLetter: boolean
+  /** Писать ли сопроводительное письмо вообще. */
+  readonly writeLetter: boolean
   readonly boosts: ReadonlyArray<ApplyBoost>
   /** Пустая строка очищает значение (умолчание харнеса). */
   readonly writingHarness: string
@@ -56,6 +58,7 @@ export interface ApplyFilterSavePayload {
   readonly sortDirection?: SortDirection
   readonly minPriority?: number
   readonly requireLetter?: boolean
+  readonly writeLetter?: boolean
   readonly boosts?: ReadonlyArray<ApplyBoost>
   readonly writingHarness?: string | null
   readonly writingModel?: string | null
@@ -88,6 +91,7 @@ export const autoHalf = (fresh: ApplyFilterView) => ({
   sortDirection: fresh.sortDirection,
   minPriority: fresh.minPriority,
   requireLetter: fresh.requireLetter,
+  writeLetter: fresh.writeLetter,
   boosts: fresh.boosts,
   writingHarness: fresh.writingHarness,
   writingModel: fresh.writingModel,
@@ -120,6 +124,7 @@ export const buildAutoSavePayload = (
   sortDirection: values.sortDirection,
   minPriority: values.minPriority,
   requireLetter: values.requireLetter,
+  writeLetter: values.writeLetter,
   boosts: values.boosts,
   writingHarness: values.writingHarness.trim(),
   writingModel: values.writingModel.trim(),
@@ -178,6 +183,7 @@ export const settingsKey = (values: AutoSettingsValues): string =>
     values.sortDirection,
     values.minPriority,
     values.requireLetter,
+    values.writeLetter,
     values.writingHarness.trim(),
     values.writingModel.trim(),
     values.writingEffort.trim(),
@@ -195,6 +201,7 @@ export const settingsOf = (
     | "sortDirection"
     | "minPriority"
     | "requireLetter"
+    | "writeLetter"
     | "boosts"
     | "writingHarness"
     | "writingModel"
@@ -208,6 +215,7 @@ export const settingsOf = (
   sortDirection: source.sortDirection,
   minPriority: source.minPriority,
   requireLetter: source.requireLetter,
+  writeLetter: source.writeLetter,
   boosts: source.boosts,
   writingHarness: source.writingHarness ?? "",
   writingModel: source.writingModel ?? "",

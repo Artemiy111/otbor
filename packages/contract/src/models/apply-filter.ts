@@ -46,6 +46,11 @@ export const ApplyFilterSettings = Schema.Struct({
   minPriority: Schema.Number,
   /** Автоотправка только с сопроводительным письмом. */
   requireLetter: Schema.Boolean,
+  /**
+   * Писать ли сопроводительное письмо вообще. false - письмо не генерируется и
+   * не отправляется; форма, где hh требует письмо, уходит человеку.
+   */
+  writeLetter: Schema.Boolean,
   /** Scoring rules added to the deterministic fit. */
   boosts: Schema.Array(ApplyBoost),
   /**
@@ -76,6 +81,8 @@ export const ApplyFilterRecord = Schema.Struct({
   minPriority: Schema.Number,
   /** Автоотправка только с сопроводительным письмом. */
   requireLetter: Schema.Boolean,
+  /** Писать ли сопроводительное письмо вообще. */
+  writeLetter: Schema.Boolean,
   boosts: Schema.Array(ApplyBoost),
   writingHarness: Schema.NullOr(Schema.String),
   writingModel: Schema.NullOr(Schema.String),
@@ -115,6 +122,8 @@ export const ApplyFilterView = Schema.Struct({
   minPriority: Schema.Number,
   /** Автоотправка только с сопроводительным письмом. */
   requireLetter: Schema.Boolean,
+  /** Писать ли сопроводительное письмо вообще. */
+  writeLetter: Schema.Boolean,
   boosts: Schema.Array(ApplyBoost),
   writingHarness: Schema.NullOr(Schema.String),
   writingModel: Schema.NullOr(Schema.String),

@@ -6,7 +6,7 @@
  * правка из интерфейса действует сразу.
  */
 import type { UserSettings } from "@otbor/contract"
-import { sql } from "drizzle-orm"
+import { sql, type SQL } from "drizzle-orm"
 import { Effect } from "effect"
 import type { Executor, RepoEffect } from "../db/Database.ts"
 
@@ -22,7 +22,8 @@ export const BUILTIN_SETTINGS: UserSettings = {
   formReadIntervalSeconds: 4,
   formReadJitterPercent: 100,
   formReadBlockedFactor: 3,
-  analysisEnabled: true
+  analysisEnabled: true,
+  disabledHarnesses: []
 }
 
 interface SettingsRow {
@@ -37,6 +38,7 @@ interface SettingsRow {
   readonly form_read_jitter_percent: number
   readonly form_read_blocked_factor: number
   readonly analysis_enabled: boolean
+  readonly disabled_harnesses: ReadonlyArray<string> | null
   readonly updated_at: Date | string
 }
 
@@ -51,7 +53,8 @@ const fromRow = (row: SettingsRow): UserSettings => ({
   formReadIntervalSeconds: Number(row.form_read_interval_seconds),
   formReadJitterPercent: Number(row.form_read_jitter_percent),
   formReadBlockedFactor: Number(row.form_read_blocked_factor),
-  analysisEnabled: row.analysis_enabled
+  analysisEnabled: row.analysis_enabled,
+  disabledHarnesses: [...(row.disabled_harnesses ?? [])]
 })
 
 export interface StoredSettings {
@@ -80,6 +83,12 @@ export const effective = (
 ): RepoEffect<UserSettings> =>
   find(tx, userId).pipe(Effect.map((stored) => stored?.settings ?? defaults))
 
+/** Список id харнессов как `text[]`; пустой список - литерал `'{}'`. */
+const harnessListSql = (ids: ReadonlyArray<string>): SQL =>
+  ids.length === 0
+    ? sql`'{}'::text[]`
+    : sql`array[${sql.join(ids.map((id) => sql`${id}`), sql`, `)}]::text[]`
+
 /** Сохраняет все поля разом (upsert по пользователю). */
 export const upsert = (
   tx: Executor,
@@ -92,13 +101,14 @@ export const upsert = (
         user_id, account_browser_concurrency, account_acting_concurrency,
         submit_interval_seconds, submit_jitter_percent, submit_hourly_limit, runner_slots,
         form_read_concurrency, form_read_interval_seconds, form_read_jitter_percent,
-        form_read_blocked_factor, analysis_enabled
+        form_read_blocked_factor, analysis_enabled, disabled_harnesses
       ) values (
         ${userId}, ${value.accountBrowserConcurrency}, ${value.accountActingConcurrency},
         ${value.submitIntervalSeconds}, ${value.submitJitterPercent},
         ${value.submitHourlyLimit}::int, ${value.runnerSlots},
         ${value.formReadConcurrency}, ${value.formReadIntervalSeconds}, ${value.formReadJitterPercent},
-        ${value.formReadBlockedFactor}, ${value.analysisEnabled}
+        ${value.formReadBlockedFactor}, ${value.analysisEnabled},
+        ${harnessListSql(value.disabledHarnesses)}
       )
       on conflict (user_id) do update set
         account_browser_concurrency = excluded.account_browser_concurrency,
@@ -111,7 +121,8 @@ export const upsert = (
         form_read_interval_seconds = excluded.form_read_interval_seconds,
         form_read_jitter_percent = excluded.form_read_jitter_percent,
         form_read_blocked_factor = excluded.form_read_blocked_factor,
-        analysis_enabled = excluded.analysis_enabled
+        analysis_enabled = excluded.analysis_enabled,
+        disabled_harnesses = excluded.disabled_harnesses
       returning *
     `)
     .pipe(

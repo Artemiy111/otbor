@@ -431,6 +431,14 @@ export class AutoApplyRunner extends Context.Service<AutoApplyRunner, AutoApplyR
               // дозаполненного резюме, а не то, что было в строке до дозаполнения.
               if (!runnerMayAdvance(modeOf(effectiveResumeId), app.autoRun)) return idle
 
+              // Писатель (агент, модель, усилие) и режим письма из строки, которая
+              // ведёт эту заявку; пусто - умолчания харнесса.
+              const writer = yield* database
+                .asUser(userId, (tx) =>
+                  ApplyFilterRepository.resolve(tx, userId, current.hhAccountId, effectiveResumeId)
+                )
+                .pipe(Effect.mapError(toStorageError("autoApply.writer")))
+
               /*
                * Заявка дождалась `retry_at` (иначе запрос её не отдал бы): причину
                * ожидания снимаем, раннер идёт дальше. Что именно ждало, помним для
@@ -542,17 +550,37 @@ export class AutoApplyRunner extends Context.Service<AutoApplyRunner, AutoApplyR
               /* No kit yet: one writing job per (application, form hash). */
               if (job === null) {
                 const resumeId = effectiveResumeId
-                // The operator's writer (agent, model, effort) from the filter row
-                // that governs this application; none set: the harness default.
-                const writer = yield* database
-                  .asUser(userId, (tx) =>
-                    ApplyFilterRepository.resolve(tx, userId, current.hhAccountId, effectiveResumeId)
+                const writeLetter = writer.writeLetter
+                // Письмо писать запрещено, а форма его требует: решает человек,
+                // модель зря не тратится.
+                if (!writeLetter && stored.form.coverLetter === "required") {
+                  return human(
+                    "в настройках выключено сопроводительное письмо, а форма его требует",
+                    "kit_refused"
                   )
-                  .pipe(Effect.mapError(toStorageError("autoApply.writer")))
+                }
+                // Ни письма, ни вопросов: кит пустой, inference не нужен. Это ещё и
+                // единственный путь отклика, когда харнессы недоступны.
+                if (!writeLetter && stored.form.questions.length === 0) {
+                  yield* applications.setKit(
+                    {
+                      applicationId: app.id,
+                      formHash: stored.form.formHash,
+                      letter: null,
+                      answers: [],
+                      model: null,
+                      promptHash: sha256(`${DRAFT_PROMPT_VERSION}\nno-letter`),
+                      costUsd: null
+                    },
+                    { runner: true }
+                  )
+                  return yield* settle(app)
+                }
                 const prompt = yield* writing.draftPrompt({
                   vacancyId: current.vacancyId,
                   hhAccountId: current.hhAccountId,
-                  resumeId
+                  resumeId,
+                  ...(writeLetter ? {} : { writeLetter: false })
                 })
                 yield* database
                   .asUser(userId, (tx) =>
@@ -598,7 +626,11 @@ export class AutoApplyRunner extends Context.Service<AutoApplyRunner, AutoApplyR
                 draft.problems.some((problem) => problem.includes("did not return JSON"))) {
                 return human("the writing result is not a JSON draft", "writing_failed")
               }
-              const letter = stored.form.coverLetter === "absent" ? null : draft.letter
+              // Письмо запрещено настройкой: даже если модель его вернула, оно не
+              // попадает в кит и не отправляется.
+              const letter = stored.form.coverLetter === "absent" || !writer.writeLetter
+                ? null
+                : draft.letter
               const payload = job.payload as { prompt?: unknown; system?: unknown } | null
               yield* applications.setKit(
                 {

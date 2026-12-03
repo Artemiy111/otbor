@@ -15,16 +15,21 @@ export const useHarnessCatalog = () => {
     staleTime: 30_000
   })
   const catalog = computed(() => query.data.value ?? null)
+  const disabled = computed(() => new Set(catalog.value?.disabledHarnesses ?? []))
+  /** Только включённые в настройках интеграции: отключённые не выбираются. */
+  const enabled = computed(() =>
+    (catalog.value?.harnesses ?? []).filter((harness) => !disabled.value.has(harness.id))
+  )
 
   const harnesses = computed<HarnessEntry[]>(() =>
-    (catalog.value?.harnesses ?? []).map((harness) => ({
+    enabled.value.map((harness) => ({
       id: harness.id,
       name: harness.name,
       error: harness.available ? null : (harness.error ?? "недоступен")
     }))
   )
   const models = computed<HarnessModel[]>(() =>
-    (catalog.value?.harnesses ?? []).flatMap((harness) =>
+    enabled.value.flatMap((harness) =>
       harness.models.map((model) => ({
         id: model.id,
         harness: harness.id,

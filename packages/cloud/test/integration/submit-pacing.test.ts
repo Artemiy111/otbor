@@ -379,7 +379,8 @@ if (!integrationEnabled || serverUrl === null) {
             formReadIntervalSeconds: 4,
             formReadJitterPercent: 100,
             formReadBlockedFactor: 3,
-            analysisEnabled: true
+            analysisEnabled: true,
+            disabledHarnesses: []
           })
         })
       )
@@ -489,6 +490,19 @@ if (!integrationEnabled || serverUrl === null) {
       const slowed = await nextIn()
       expect(slowed).toBeGreaterThan(295)
       expect(slowed).toBeLessThanOrEqual(300)
+    })
+
+    test("disabled harnesses round-trip through the settings row", async () => {
+      const tenant = await seedTenant("harness-toggles")
+      const saved = await update(tenant.userId, { disabledHarnesses: ["claude", "opencode"] })
+      expect(saved.settings.disabledHarnesses).toEqual(["claude", "opencode"])
+      const view = await runAs(
+        tenant.userId,
+        Effect.gen(function*() { return yield* (yield* SettingsService).get() })
+      )
+      expect(view.settings.disabledHarnesses).toEqual(["claude", "opencode"])
+      // Пустой список тоже сохраняется, а не превращается в NULL.
+      expect((await update(tenant.userId, { disabledHarnesses: [] })).settings.disabledHarnesses).toEqual([])
     })
 
     test("without a row the defaults from the environment apply and the view says nothing is stored", async () => {

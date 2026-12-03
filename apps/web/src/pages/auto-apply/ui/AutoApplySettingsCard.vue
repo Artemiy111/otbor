@@ -68,11 +68,30 @@ const resetWriter = () => {
           <Input v-model.number="draft.minPriority.value" type="number" min="0" class="h-8" :disabled="disabled" />
         </div>
         <div class="space-y-1">
+          <FieldLabel :hint="autoApplyHelp.writeLetter">Писать письмо</FieldLabel>
+          <label class="flex h-8 items-center gap-2 text-sm">
+            <input v-model="draft.writeLetter.value" type="checkbox" class="size-4" :disabled="disabled" />
+            Генерировать сопроводительное
+          </label>
+          <p v-if="draft.writeLetter.value === false" class="text-xs text-muted-foreground">
+            Письмо не пишется. Форма без вопросов уходит сразу; форма с вопросами получает
+            только ответы; форму, где hh требует письмо, увидит человек.
+          </p>
+        </div>
+        <div class="space-y-1">
           <FieldLabel :hint="autoApplyHelp.requireLetter">Только с письмом</FieldLabel>
           <label class="flex h-8 items-center gap-2 text-sm">
-            <input v-model="draft.requireLetter.value" type="checkbox" class="size-4" :disabled="disabled" />
+            <input
+              v-model="draft.requireLetter.value"
+              type="checkbox"
+              class="size-4"
+              :disabled="disabled || draft.writeLetter.value === false"
+            />
             Не отправлять без сопроводительного
           </label>
+          <p v-if="draft.writeLetter.value === false" class="text-xs text-muted-foreground">
+            Недоступно, пока письмо не пишется.
+          </p>
         </div>
         <div class="space-y-1">
           <FieldLabel :hint="autoApplyHelp.sort">Сортировка</FieldLabel>

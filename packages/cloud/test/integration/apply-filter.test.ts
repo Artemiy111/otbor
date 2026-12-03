@@ -246,6 +246,32 @@ if (!enabled || serverUrl === null) {
       expect(second).toMatchObject({ minFit: 20, tests: "allow", filter: { text: "x" } })
     })
 
+    test("write letter defaults to on, can be switched off and stays off on a partial save", async () => {
+      const tenant = await support.seedTenant("af-write-letter")
+      const base = await support.applyFilterSet(tenant.userId, {
+        hhAccountId: tenant.accountId,
+        filter: {}
+      })
+      expect(base.writeLetter).toBe(true)
+
+      const off = await support.applyFilterSet(tenant.userId, {
+        hhAccountId: tenant.accountId,
+        filter: {},
+        writeLetter: false
+      })
+      expect(off.writeLetter).toBe(false)
+
+      // Настройка не входит в отпечаток правил: повторное сохранение её хранит.
+      const kept = await support.applyFilterSet(tenant.userId, {
+        hhAccountId: tenant.accountId,
+        filter: {},
+        minFit: 20
+      })
+      expect(kept).toMatchObject({ writeLetter: false, minFit: 20 })
+      const view = await support.applyFilterGet(tenant.userId, { hhAccountId: tenant.accountId })
+      expect(view.writeLetter).toBe(false)
+    })
+
     test("changing the filter makes decisions stale; a repeated save does not", async () => {
       const tenant = await support.seedTenant("af-stale")
       const v = await devops_("af-stale-v", 300_000)

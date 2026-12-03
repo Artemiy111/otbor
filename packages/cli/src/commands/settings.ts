@@ -69,7 +69,8 @@ const set = Command.make(
       formReadIntervalSeconds: Option.getOrElse(readInterval, () => current.formReadIntervalSeconds),
       formReadJitterPercent: Option.getOrElse(readJitter, () => current.formReadJitterPercent),
       formReadBlockedFactor: Option.getOrElse(readCaptchaFactor, () => current.formReadBlockedFactor),
-      analysisEnabled: current.analysisEnabled
+      analysisEnabled: current.analysisEnabled,
+      disabledHarnesses: current.disabledHarnesses
     })
     for (const line of lines(view.settings, view.defaults)) yield* Console.log(line)
   })

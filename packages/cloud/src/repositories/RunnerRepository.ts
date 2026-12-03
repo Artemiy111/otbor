@@ -159,8 +159,11 @@ export const saveCatalog = (
     .where(sql`${runner.id} = ${runnerId}`)
     .pipe(Effect.asVoid)
 
-/** The most recently reported catalog of the user's harnesses. */
-export const latestCatalog = (tx: Executor, userId: string): RepoEffect<AgentCatalog> =>
+/** The most recently reported catalog; the service adds the operator's toggles. */
+export const latestCatalog = (
+  tx: Executor,
+  userId: string
+): RepoEffect<Omit<AgentCatalog, "disabledHarnesses">> =>
   tx
     .select({ catalog: runner.catalog, catalogAt: runner.catalogAt })
     .from(runner)

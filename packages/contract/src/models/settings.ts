@@ -33,7 +33,9 @@ export const UserSettings = Schema.Struct({
   /** Во сколько раз реже читать формы, пока аккаунт заблокирован капчей, 1..20. */
   formReadBlockedFactor: between(1, 20),
   /** Запускать ли анализ вакансий моделью SystemOne по расписанию; false - расписания `analysis` пропускаются. */
-  analysisEnabled: Schema.Boolean
+  analysisEnabled: Schema.Boolean,
+  /** Отключённые интеграции с харнесами: их id не предлагаются в выборе писателя. */
+  disabledHarnesses: Schema.Array(Schema.String)
 })
 
 export type UserSettings = typeof UserSettings.Type

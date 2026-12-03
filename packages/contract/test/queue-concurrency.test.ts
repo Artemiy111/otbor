@@ -53,7 +53,8 @@ describe("UserSettings", () => {
     formReadIntervalSeconds: 4,
     formReadJitterPercent: 100,
     formReadBlockedFactor: 3,
-    analysisEnabled: true
+    analysisEnabled: true,
+    disabledHarnesses: []
   }
 
   test("accepts a full row and a limit", () => {

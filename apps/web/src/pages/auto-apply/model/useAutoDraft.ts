@@ -32,6 +32,7 @@ export const useAutoDraft = () => {
   const sortDirection = ref<SortDirection>("desc")
   const minPriority = ref(0)
   const requireLetter = ref(false)
+  const writeLetter = ref(true)
   const writingHarness = ref("")
   const writingModel = ref("")
   const writingEffort = ref("")
@@ -47,6 +48,7 @@ export const useAutoDraft = () => {
     sortDirection: sortDirection.value,
     minPriority: minPriority.value,
     requireLetter: requireLetter.value,
+    writeLetter: writeLetter.value,
     writingHarness: writingHarness.value,
     writingModel: writingModel.value,
     writingEffort: writingEffort.value,
@@ -69,6 +71,7 @@ export const useAutoDraft = () => {
     sortDirection.value = next.sortDirection
     minPriority.value = next.minPriority
     requireLetter.value = next.requireLetter
+    writeLetter.value = next.writeLetter
     writingHarness.value = next.writingHarness
     writingModel.value = next.writingModel
     writingEffort.value = next.writingEffort
@@ -102,6 +105,7 @@ export const useAutoDraft = () => {
     sortDirection,
     minPriority,
     requireLetter,
+    writeLetter,
     writingHarness,
     writingModel,
     writingEffort,

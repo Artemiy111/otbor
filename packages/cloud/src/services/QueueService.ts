@@ -201,7 +201,8 @@ const defaultsOf = (options: QueueServiceOptions): UserSettings => ({
     options.accountFormReadIntervalSeconds ?? SettingsRepository.BUILTIN_SETTINGS.formReadIntervalSeconds,
   formReadJitterPercent: SettingsRepository.BUILTIN_SETTINGS.formReadJitterPercent,
   formReadBlockedFactor: SettingsRepository.BUILTIN_SETTINGS.formReadBlockedFactor,
-  analysisEnabled: SettingsRepository.BUILTIN_SETTINGS.analysisEnabled
+  analysisEnabled: SettingsRepository.BUILTIN_SETTINGS.analysisEnabled,
+  disabledHarnesses: SettingsRepository.BUILTIN_SETTINGS.disabledHarnesses
 })
 
 export class QueueService extends Context.Service<QueueService, QueueServiceShape>()(

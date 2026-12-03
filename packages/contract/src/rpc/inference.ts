@@ -53,7 +53,9 @@ export const DraftGenerate = Rpc.make("DraftGenerate", {
     /** None: the harness default. */
     harness: Schema.optional(Schema.String),
     model: Schema.optional(Schema.String),
-    effort: Schema.optional(Schema.String)
+    effort: Schema.optional(Schema.String),
+    /** false - писать только ответы на вопросы формы, без письма. */
+    writeLetter: Schema.optional(Schema.Boolean)
   }),
   success: Schema.Struct({ job: RunnerJob }),
   error: ApiError
@@ -65,7 +67,8 @@ export const DraftPromptPreview = Rpc.make("DraftPromptPreview", {
     vacancyId: VacancyId,
     hhAccountId: HhAccountId,
     resumeId: Schema.optional(Schema.String),
-    length: Schema.optional(DraftLetterLength)
+    length: Schema.optional(DraftLetterLength),
+    writeLetter: Schema.optional(Schema.Boolean)
   }),
   success: Schema.Struct({
     system: Schema.String,

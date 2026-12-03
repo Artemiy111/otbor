@@ -22,6 +22,7 @@ export const toRecord = (row: typeof applyFilter.$inferSelect): ApplyFilterRecor
   sortDirection: row.sortDirection === "asc" ? "asc" : "desc",
   minPriority: Number(row.minPriority),
   requireLetter: row.requireLetter,
+  writeLetter: row.writeLetter,
   boosts: parseBoosts(row.boosts),
   writingHarness: row.writingHarness,
   writingModel: row.writingModel,
@@ -110,6 +111,7 @@ export const resolve = (
       sortDirection: DEFAULT_APPLY_FILTER.sortDirection,
       minPriority: DEFAULT_APPLY_FILTER.minPriority,
       requireLetter: DEFAULT_APPLY_FILTER.requireLetter,
+      writeLetter: DEFAULT_APPLY_FILTER.writeLetter,
       boosts: DEFAULT_APPLY_FILTER.boosts,
       writingHarness: DEFAULT_APPLY_FILTER.writingHarness,
       writingModel: DEFAULT_APPLY_FILTER.writingModel,
@@ -145,6 +147,7 @@ const fromRecord = (record: ApplyFilterRecord, source: ApplyFilterSource): Resol
   sortDirection: record.sortDirection,
   minPriority: record.minPriority,
   requireLetter: record.requireLetter,
+  writeLetter: record.writeLetter,
   boosts: record.boosts,
   writingHarness: record.writingHarness,
   writingModel: record.writingModel,
@@ -195,6 +198,7 @@ export interface UpsertApplyFilterInput {
   readonly sortDirection?: ApplyFilterSettings["sortDirection"]
   readonly minPriority?: number
   readonly requireLetter?: boolean
+  readonly writeLetter?: boolean
   readonly boosts?: ApplyFilterSettings["boosts"]
   /** `undefined` keeps the stored value; `null` or a blank string clears it. */
   readonly writingHarness?: string | null
@@ -225,6 +229,7 @@ export const upsert = (
         sortDirection: input.sortDirection ?? existing.sortDirection,
         minPriority: input.minPriority ?? existing.minPriority,
         requireLetter: input.requireLetter ?? existing.requireLetter,
+        writeLetter: input.writeLetter ?? existing.writeLetter,
         boosts: input.boosts ?? existing.boosts,
         writingHarness: writingValue(input.writingHarness, existing.writingHarness),
         writingModel: writingValue(input.writingModel, existing.writingModel),
@@ -281,6 +286,7 @@ export const upsert = (
         sortDirection: input.sortDirection ?? DEFAULT_APPLY_FILTER.sortDirection,
         minPriority: input.minPriority ?? DEFAULT_APPLY_FILTER.minPriority,
         requireLetter: input.requireLetter ?? DEFAULT_APPLY_FILTER.requireLetter,
+        writeLetter: input.writeLetter ?? DEFAULT_APPLY_FILTER.writeLetter,
         boosts: [...(input.boosts ?? DEFAULT_APPLY_FILTER.boosts)],
         writingHarness: writingValue(input.writingHarness, null),
         writingModel: writingValue(input.writingModel, null),

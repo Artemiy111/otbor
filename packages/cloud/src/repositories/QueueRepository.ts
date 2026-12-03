@@ -245,7 +245,8 @@ export const claim = (tx: Executor, input: ClaimInput): RepoEffect<ClaimedJob | 
       ),
       formReadJitterPercent: SettingsRepository.BUILTIN_SETTINGS.formReadJitterPercent,
       formReadBlockedFactor: SettingsRepository.BUILTIN_SETTINGS.formReadBlockedFactor,
-      analysisEnabled: SettingsRepository.BUILTIN_SETTINGS.analysisEnabled
+      analysisEnabled: SettingsRepository.BUILTIN_SETTINGS.analysisEnabled,
+      disabledHarnesses: SettingsRepository.BUILTIN_SETTINGS.disabledHarnesses
     }
     const formReadCapSql = settingOf("form_read_concurrency", defaults.formReadConcurrency)
     const browserCapSql = settingOf("account_browser_concurrency", defaults.accountBrowserConcurrency)

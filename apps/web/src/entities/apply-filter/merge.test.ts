@@ -29,6 +29,7 @@ const view = (patch: Partial<ApplyFilterView> = {}): ApplyFilterView => ({
   sortDirection: "desc",
   minPriority: 3,
   requireLetter: false,
+  writeLetter: true,
   boosts: [],
   writingHarness: "claude",
   writingModel: null,

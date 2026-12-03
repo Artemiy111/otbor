@@ -43,6 +43,7 @@ export const settingsDefaultsFromEnv = (
       formReadJitterPercent: builtin.formReadJitterPercent,
       formReadBlockedFactor: builtin.formReadBlockedFactor,
       analysisEnabled: builtin.analysisEnabled,
+      disabledHarnesses: builtin.disabledHarnesses,
       ...overrides
     }
   })

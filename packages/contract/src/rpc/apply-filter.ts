@@ -46,6 +46,8 @@ export const ApplyFilterSet = Rpc.make("ApplyFilterSet", {
     sortDirection: Schema.optional(SortDirection),
     minPriority: Schema.optional(Schema.Number),
     requireLetter: Schema.optional(Schema.Boolean),
+    /** false - не писать и не отправлять сопроводительное письмо. */
+    writeLetter: Schema.optional(Schema.Boolean),
     boosts: Schema.optional(Schema.Array(ApplyBoost)),
     /** Left out keeps the stored value; `null` or a blank string clears it (harness default). */
     writingHarness: Schema.optional(Schema.NullOr(Schema.String)),

@@ -32,6 +32,7 @@ export interface ApplyFilterSetInput extends ApplyFilterTarget {
   readonly sortDirection?: ApplyFilterRecord["sortDirection"]
   readonly minPriority?: number
   readonly requireLetter?: boolean
+  readonly writeLetter?: boolean
   readonly boosts?: ApplyFilterRecord["boosts"]
   readonly writingHarness?: string | null
   readonly writingModel?: string | null
@@ -78,6 +79,7 @@ export class ApplyFilterService extends Context.Service<ApplyFilterService, Appl
         readonly sortDirection?: ApplyFilterRecord["sortDirection"]
         readonly minPriority?: number
         readonly requireLetter?: boolean
+        readonly writeLetter?: boolean
         readonly boosts?: ApplyFilterRecord["boosts"]
         readonly writingHarness?: string | null
         readonly writingModel?: string | null
@@ -169,6 +171,7 @@ export class ApplyFilterService extends Context.Service<ApplyFilterService, Appl
                   sortDirection: input.sortDirection,
                   minPriority: input.minPriority,
                   requireLetter: input.requireLetter,
+                  writeLetter: input.writeLetter,
                   boosts: input.boosts === undefined ? undefined : parseBoosts(input.boosts),
                   writingHarness: input.writingHarness,
                   writingModel: input.writingModel,

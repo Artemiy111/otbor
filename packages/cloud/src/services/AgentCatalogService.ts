@@ -3,6 +3,7 @@ import { Context, Effect, Layer } from "effect"
 import { hashRunnerToken } from "../auth/runnerToken.ts"
 import { Database } from "../db/Database.ts"
 import * as RunnerRepository from "../repositories/RunnerRepository.ts"
+import * as SettingsRepository from "../repositories/SettingsRepository.ts"
 import { CurrentUser } from "./CurrentUser.ts"
 import { toStorageError } from "./support.ts"
 
@@ -53,7 +54,17 @@ export class AgentCatalogService extends Context.Service<AgentCatalogService, Ag
 
       const get: AgentCatalogServiceShape["get"] = () =>
         database
-          .asUser(currentUser.userId, (tx) => RunnerRepository.latestCatalog(tx, currentUser.userId))
+          .asUser(currentUser.userId, (tx) =>
+            Effect.gen(function*() {
+              const catalog = yield* RunnerRepository.latestCatalog(tx, currentUser.userId)
+              const settings = yield* SettingsRepository.effective(
+                tx,
+                currentUser.userId,
+                SettingsRepository.BUILTIN_SETTINGS
+              )
+              return { ...catalog, disabledHarnesses: settings.disabledHarnesses }
+            })
+          )
           .pipe(Effect.mapError(toStorageError("runner.catalog")))
 
       return AgentCatalogService.of({ report, get })

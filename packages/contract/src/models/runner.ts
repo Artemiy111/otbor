@@ -94,7 +94,9 @@ export type AgentHarness = typeof AgentHarness.Type
 export const AgentCatalog = Schema.Struct({
   harnesses: Schema.Array(AgentHarness),
   /** When the harness last probed its agents; null if none ever reported. */
-  reportedAt: Schema.NullOr(Schema.String)
+  reportedAt: Schema.NullOr(Schema.String),
+  /** Отключённые в настройках интеграции: их не предлагают в выборе писателя. */
+  disabledHarnesses: Schema.Array(Schema.String)
 })
 
 export type AgentCatalog = typeof AgentCatalog.Type

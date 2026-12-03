@@ -211,6 +211,7 @@ export const DEFAULT_APPLY_SETTINGS: ApplyFilterSettings = {
   sortDirection: "desc",
   minPriority: 0,
   requireLetter: false,
+  writeLetter: true,
   boosts: DEFAULT_BOOSTS,
   writingHarness: null,
   writingModel: null,
