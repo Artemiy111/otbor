@@ -46,6 +46,7 @@ const send = (payload: ApplyFilterSavePayload): Promise<ApplyFilterRecord> =>
       sortDirection: payload.sortDirection,
       minPriority: payload.minPriority,
       requireLetter: payload.requireLetter,
+      writeLetter: payload.writeLetter,
       boosts: payload.boosts,
       writingHarness: payload.writingHarness,
       writingModel: payload.writingModel,
