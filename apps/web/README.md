@@ -83,3 +83,12 @@ No `OTBOR_PROXY_*` value is exposed to the browser.
 bun run --cwd apps/web typecheck
 bun run --cwd apps/web build
 ```
+
+## Storybook
+
+Run `bun run --cwd apps/web storybook` and open http://localhost:6006 to
+inspect the application's account avatars, account chips, application states
+and employer responses. The toolbar switches between light and dark themes;
+stories use fixtures and do not require the cloud server.
+
+Build the static catalogue with `bun run --cwd apps/web storybook:build`.

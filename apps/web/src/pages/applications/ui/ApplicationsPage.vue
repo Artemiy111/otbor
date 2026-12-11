@@ -21,7 +21,7 @@ import {
 import {
   autoApplyApi,
   autoApplyKeys,
-  employerResponse,
+  EmployerResponseBadge,
   humanStatus,
   HumanStatusBadge,
   modeLabel,
@@ -413,12 +413,7 @@ const columns = computed<ColumnDef<ApplicationRecord>[]>(() => [
     id: "response",
     header: "Ответ работодателя",
     enableSorting: false,
-    cell: ({ row }) => {
-      const response = employerResponse(row.original)
-      return response === null
-        ? h("span", { class: "text-muted-foreground" }, "—")
-        : h(Badge, { variant: response.tone }, () => response.label)
-    }
+    cell: ({ row }) => h(EmployerResponseBadge, { application: row.original })
   },
   {
     id: "mode",

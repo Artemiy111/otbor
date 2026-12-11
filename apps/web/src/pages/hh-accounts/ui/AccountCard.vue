@@ -6,10 +6,10 @@ import { autoModeOptions } from "@/entities/apply-filter"
 import { autoModeTone } from "@/entities/auto-apply"
 import {
   CommandChip,
+  AccountAvatar,
   describeSubmitPause,
   retryTimeText,
   hhAccountColor,
-  hhAccountInitials,
   hhAccountName
 } from "@/entities/hh-account"
 import { formatDate, formatNumber, toneClasses } from "@/shared/lib"
@@ -106,12 +106,7 @@ const commitEdit = () => {
     <CardContent class="p-0">
       <!-- Кто это -->
       <div class="flex flex-wrap items-start gap-x-4 gap-y-3 p-5">
-        <span
-          class="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
-          :style="{ backgroundColor: color }"
-          aria-hidden="true"
-          >{{ hhAccountInitials(name) }}</span
-        >
+        <AccountAvatar :name="name" :color="color" size="lg" :labelled="false" />
         <div class="min-w-0 flex-1 space-y-1">
           <div class="flex flex-wrap items-center gap-2">
             <h2 class="truncate text-lg font-semibold leading-tight">{{ name }}</h2>

@@ -1,4 +1,5 @@
 import { defaultHhAccountColor, hhAccountInitials, type EmployerLookupItem, type VacancyLookupItem } from "@otbor/contract"
+import { experienceText } from "@/experience.ts"
 import type { Settings } from "@/messages.ts"
 
 /**
@@ -62,8 +63,10 @@ export const factsFor = (item: VacancyLookupItem): ReadonlyArray<Fact> => {
       facts.push({ label: "Причина отказа", value: blocked.code.replace("blocked_", ""), tone: "bad" })
     }
   }
+  const experience = experienceText(vacancy)
+  if (experience !== null) facts.push({ label: "Опыт", value: experience, tone: "muted" })
+
   if (vacancy.letterRequired === true) facts.push({ label: "Сопроводительное", value: "обязательно", tone: "warn" })
-  else if (vacancy.letterRequired === false) facts.push({ label: "Сопроводительное", value: "не требуется", tone: "muted" })
 
   if (vacancy.hasTest === true) {
     facts.push({
@@ -321,17 +324,30 @@ const insertCompanyMarks = (
 
 /* ------------------------------ search cards ------------------------------ */
 
+/** Код опыта, который hh уже показал в карточке, например `moreThan6`. */
+const HH_EXPERIENCE_QA = "vacancy-serp__vacancy-work-experience-"
+
+const hhExperienceOf = (card: Element): string | null => {
+  const qa = card.querySelector(`[data-qa^='${HH_EXPERIENCE_QA}']`)?.getAttribute("data-qa")
+  return qa === null || qa === undefined ? null : qa.slice(HH_EXPERIENCE_QA.length) || null
+}
+
 /** Tags shown on a search card: compact, and only the ones that help choosing. */
-const cardTags = (item: VacancyLookupItem): ReadonlyArray<{ readonly text: string; readonly tone: Tone }> => {
+const cardTags = (
+  item: VacancyLookupItem,
+  hhExperience: string | null
+): ReadonlyArray<{ readonly text: string; readonly tone: Tone }> => {
   const { vacancy, decision } = item
   const tags: Array<{ text: string; tone: Tone }> = []
   if (vacancy.blacklisted) tags.push({ text: "Чёрный список", tone: "bad" })
+  // Опыт hh уже показал сам: добавляем только то, что текст вакансии говорит сверх этого.
+  const experience = experienceText({ ...vacancy, experienceCode: hhExperience ?? vacancy.experienceCode })
+  if (experience !== null) tags.push({ text: `Опыт: ${experience}`, tone: "muted" })
   if (decision !== null) {
     const verdict = VERDICT[decision.verdict] ?? { text: decision.verdict, tone: "muted" as Tone }
     tags.push({ text: `fit ${decision.fit} · ${verdict.text}`, tone: verdict.tone })
   }
   if (vacancy.letterRequired === true) tags.push({ text: "Письмо обязательно", tone: "warn" })
-  else if (vacancy.letterRequired === false) tags.push({ text: "Без письма", tone: "muted" })
   if (vacancy.hasTest === true) {
     tags.push({ text: vacancy.testRequired === true ? "Тест обязателен" : "Есть тест", tone: vacancy.testRequired === true ? "bad" : "warn" })
   }
@@ -351,6 +367,9 @@ const makeTag = (template: Element | null, text: string, tone: Tone): HTMLElemen
     tag.style.cssText = "display:inline-block;padding:4px 10px;border-radius:12px;font:14px/20px system-ui,sans-serif"
   }
   tag.setAttribute(MARK, "")
+  // Наш клон не должен выглядеть для hh и для нас как его собственный тег.
+  tag.removeAttribute("data-qa")
+  tag.querySelectorAll("[data-qa]").forEach((node) => node.removeAttribute("data-qa"))
   tag.style.background = TONE_BG[tone]
   tag.style.color = TONE_COLOR[tone]
   for (const inner of tag.querySelectorAll<HTMLElement>("*")) inner.style.color = TONE_COLOR[tone]
@@ -369,7 +388,7 @@ const paintCard = (
   card.setAttribute(DONE, "")
   insertCompanyMarks(card, employerAccounts, webUrl, item?.vacancy.employerId)
   if (item === undefined) return
-  const tags = cardTags(item)
+  const tags = cardTags(item, hhExperienceOf(card))
   const accounts = byAccount(item.applications)
   if (tags.length === 0 && accounts.length === 0) return
 

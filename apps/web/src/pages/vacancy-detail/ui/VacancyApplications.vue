@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed } from "vue"
 import type { ApplicationRecord, HhAccountRecord, ResumeRecord } from "@otbor/contract"
-import { HumanStatusBadge, employerResponse, humanStatus } from "@/entities/auto-apply"
+import { EmployerResponseBadge, HumanStatusBadge, employerResponse, humanStatus } from "@/entities/auto-apply"
 import { AccountChip } from "@/entities/hh-account"
 import { SentLetterButton } from "@/features/vacancy-apply"
 import { applicationPath, formatDate } from "@/shared/lib"
-import { Badge } from "@/shared/ui"
 import { latestApplications } from "../lib"
 
 /** Ваши отклики на эту вакансию: по строке на каждую пару «аккаунт + резюме». */
@@ -49,9 +48,7 @@ const rows = computed(() =>
           {{ row.resumeTitle }}
         </span>
         <HumanStatusBadge :status="row.status" :show-detail="false" />
-        <Badge v-if="row.response" :variant="row.response.tone" title="Ответ работодателя на hh">
-          {{ row.response.label }}
-        </Badge>
+        <EmployerResponseBadge v-if="row.response" :application="row.application" />
         <span class="text-xs tabular-nums text-muted-foreground">{{ row.when }}</span>
         <SentLetterButton
           v-if="row.selected"

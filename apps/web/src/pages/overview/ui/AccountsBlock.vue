@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue"
 import type { Overview } from "@otbor/contract"
-import { defaultHhAccountColor, describeSubmitPause, hhAccountInitials } from "@/entities/hh-account"
+import { AccountAvatar, defaultHhAccountColor, describeSubmitPause } from "@/entities/hh-account"
 import { cn, formatNumber, toneClasses } from "@/shared/lib"
 import { Skeleton } from "@/shared/ui"
 import { modeChips, sessionText } from "../model/accounts"
@@ -60,11 +60,7 @@ const list = computed(() => props.accounts ?? [])
     <ul v-else class="space-y-3">
       <li v-for="account in list" :key="account.id" class="rounded-lg border bg-background/40 p-4">
         <div class="flex items-start gap-3">
-          <span
-            class="flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-            :style="{ backgroundColor: colorOf(account) }"
-            aria-hidden="true"
-          >{{ hhAccountInitials(account.name) }}</span>
+          <AccountAvatar :name="account.name" :color="colorOf(account)" :size="36" :labelled="false" />
           <div class="min-w-0 flex-1">
             <a href="/accounts" class="block truncate rounded text-sm font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
               {{ account.name }}

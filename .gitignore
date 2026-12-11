@@ -6,6 +6,7 @@ logs/
 .env
 .turbo/
 coverage/
+storybook-static/
 drizzle/
 data/mihomo/
 repos/

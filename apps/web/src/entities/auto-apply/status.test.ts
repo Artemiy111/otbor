@@ -52,7 +52,8 @@ describe("humanStatus", () => {
 describe("employerResponse", () => {
   test("ответ работодателя отдельно от состояния", () => {
     expect(employerResponse({ state: "submitted", hhStatus: "VIEWED" })).toEqual({ label: "Просмотрен", tone: "info" })
-    expect(employerResponse({ state: "submitted", hhStatus: "INTERVIEW" })?.label).toBe("Приглашение")
+    expect(employerResponse({ state: "submitted", hhStatus: "INVITATION" })?.label).toBe("Приглашение")
+    expect(employerResponse({ state: "submitted", hhStatus: "INTERVIEW" })?.label).toBe("Собеседование")
     expect(employerResponse({ state: "submitted", hhStatus: "DISCARD" })).toEqual({ label: "Отказ", tone: "danger" })
     expect(employerResponse({ state: "submitted", hhStatus: "RESPONSE" })?.label).toBe("Ждёт просмотра")
     expect(employerResponse({ state: "submitted", hhStatus: null })).toBeNull()

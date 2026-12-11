@@ -4,6 +4,7 @@ export { captchaEpisodeText, hhAccountKeys, hhAccountName, hhAccountNameById, hh
 export { describeSubmitPause, retryTimeText, type SubmitPauseView } from "./pause"
 export { ALL_ACCOUNTS, DEFAULT_ACCOUNT, VIEW_ALL, useAccountFilter, useDefaultAccount } from "./scope"
 export { default as AccountChip } from "./ui/AccountChip.vue"
+export { default as AccountAvatar } from "./ui/AccountAvatar.vue"
 export { default as CaptchaBlockAlert } from "./ui/CaptchaBlockAlert.vue"
 export { default as CaptchaStatus } from "./ui/CaptchaStatus.vue"
 export { default as CaptchaEpisodesCard } from "./ui/CaptchaEpisodesCard.vue"

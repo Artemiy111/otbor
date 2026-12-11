@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue"
 import { ArrowUpRight, Check, Minus, RefreshCw, Sparkles, X } from "@lucide/vue"
-import { AccountChip, hhAccountColorById, hhAccountInitials, hhAccountName } from "@/entities/hh-account"
+import { AccountAvatar, AccountChip, hhAccountColorById, hhAccountName } from "@/entities/hh-account"
 import { pathWithTarget } from "@/features/filter-target"
 import { cn, decisionsPath, describeError, formatPriority, toneClasses } from "@/shared/lib"
 import { Alert, AlertDescription, Badge, Button, Skeleton, useToast } from "@/shared/ui"
@@ -53,7 +53,6 @@ interface Scope {
   readonly resumeId: string
   readonly accountName: string
   readonly resumeTitle: string
-  readonly initials: string
   readonly color: string
 }
 
@@ -73,7 +72,6 @@ const scopes = computed<ReadonlyArray<Scope>>(() => {
       resumeId,
       accountName,
       resumeTitle: resume?.title ?? "резюме не выбрано",
-      initials: hhAccountInitials(accountName),
       color: hhAccountColorById(props.page.accounts.value, accountId)
     })
   }
@@ -122,11 +120,7 @@ const account = computed(() => props.page.accounts.value.find((item) => item.id 
         :class="scope.key === currentKey ? 'border-primary bg-primary/10 font-medium text-foreground' : 'border-border text-muted-foreground hover:bg-muted'"
         @click="choose(scope)"
       >
-        <span
-          class="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-          :style="{ backgroundColor: scope.color }"
-          aria-hidden="true"
-        >{{ scope.initials }}</span>
+        <AccountAvatar :name="scope.accountName" :color="scope.color" :size="24" :labelled="false" />
         <span class="min-w-0">
           <span v-if="severalAccounts" class="block text-xs leading-tight text-muted-foreground">{{ scope.accountName }}</span>
           <span class="block whitespace-nowrap leading-tight md:whitespace-normal">{{ scope.resumeTitle }}</span>

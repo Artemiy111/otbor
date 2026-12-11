@@ -24,3 +24,4 @@ export {
   type HumanStatus
 } from "./status"
 export { default as HumanStatusBadge } from "./ui/HumanStatusBadge.vue"
+export { default as EmployerResponseBadge } from "./ui/EmployerResponseBadge.vue"

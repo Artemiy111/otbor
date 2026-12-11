@@ -3,7 +3,8 @@ import { computed } from "vue"
 import type { HhAccountRecord, ResumeRecord } from "@otbor/contract"
 import { resumeCode } from "@/entities/resume"
 import { hhAccountColorById } from "../colors"
-import { hhAccountInitials, hhAccountName } from "../model"
+import { hhAccountName } from "../model"
+import AccountAvatar from "./AccountAvatar.vue"
 
 const props = withDefaults(
   defineProps<{
@@ -24,7 +25,7 @@ const name = computed(() =>
   account.value ? hhAccountName(account.value) : (props.accountId ?? "").slice(0, 8)
 )
 const color = computed(() => hhAccountColorById(props.accounts, props.accountId ?? ""))
-const sessionOk = computed(() => account.value?.session != null)
+const sessionOk = computed(() => account.value?.session?.state === "ok")
 
 const accountResumes = computed(() => props.resumes.filter((r) => r.hhAccountId === props.accountId))
 const titles = computed(() => accountResumes.value.map((r) => r.title))
@@ -54,12 +55,7 @@ const card = computed(() => !props.showName)
       :class="{ 'pr-1': items.length > 0 || unknownResume }"
       :style="{ backgroundColor: items.length > 0 || unknownResume ? color + '33' : undefined }"
     >
-      <span
-        class="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-        :style="{ backgroundColor: color }"
-        :aria-label="name"
-        >{{ hhAccountInitials(name) }}</span
-      >
+      <AccountAvatar :name="name" :color="color" size="sm" :labelled="!showName" />
       <span
         v-for="item in items"
         :key="item.id"
@@ -75,7 +71,7 @@ const card = computed(() => !props.showName)
     <span v-if="card" class="absolute right-0 top-full z-20 hidden pt-2 group-hover/account:block">
       <span class="block w-72 whitespace-normal rounded-lg border bg-popover p-3 text-xs text-popover-foreground shadow-lg">
         <span class="flex items-center gap-2">
-          <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" :style="{ backgroundColor: color }">{{ hhAccountInitials(name) }}</span>
+          <AccountAvatar :name="name" :color="color" :size="32" :labelled="false" />
           <span class="flex flex-col"><b class="text-sm">{{ name }}</b><span class="text-muted-foreground">{{ account?.areaName ?? "город не указан" }}</span></span>
         </span>
         <span class="mt-2 flex items-center gap-1.5">

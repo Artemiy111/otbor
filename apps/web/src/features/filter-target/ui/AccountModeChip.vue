@@ -4,7 +4,7 @@ import { useQuery } from "@pinia/colada"
 import type { HhAccountRecord } from "@otbor/contract"
 import { applyFilterApi, applyFilterKeys, autoModeOptions } from "@/entities/apply-filter"
 import { autoModeTone } from "@/entities/auto-apply"
-import { hhAccountColor, hhAccountInitials, hhAccountName } from "@/entities/hh-account"
+import { AccountAvatar, hhAccountColor, hhAccountName } from "@/entities/hh-account"
 import { cn } from "@/shared/lib"
 import { Badge } from "@/shared/ui"
 
@@ -36,12 +36,7 @@ const name = computed(() => hhAccountName(props.account))
     "
     @click="$emit('select')"
   >
-    <span
-      class="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-      :style="{ backgroundColor: hhAccountColor(account) }"
-      aria-hidden="true"
-      >{{ hhAccountInitials(name) }}</span
-    >
+    <AccountAvatar :name="name" :color="hhAccountColor(account)" size="sm" :labelled="false" />
     <span class="min-w-0 truncate font-medium">{{ name }}</span>
     <Badge :variant="mode === null ? 'neutral' : autoModeTone(mode)">{{ modeLabel }}</Badge>
   </button>
