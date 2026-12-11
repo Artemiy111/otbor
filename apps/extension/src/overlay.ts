@@ -310,12 +310,12 @@ const insertCompanyMarks = (
   employerId?: string | null
 ): void => {
   const name = scope.querySelector(
-    "[data-qa='vacancy-company-name'], [data-qa='vacancy-serp__vacancy-employer']"
+    "[data-qa='vacancy-company-name'], [data-qa='vacancy-serp__vacancy-employer'], [data-qa='vacancy-serp__vacancy-employer-text']"
   )
   if (name === null) return
   // Если название обёрнуто в ссылку, ставим наше после обёртки, а не внутрь чужой ссылки.
   const host = name.closest("a") ?? name
-  const externalId = employerExternalIdOf(host)
+  const externalId = employerExternalIdOf(host) ?? /^\/employer\/(\d+)/.exec(location.pathname)?.[1] ?? null
   const employer = externalId === null ? undefined : employerAccounts.get(externalId)
   const circles = employer === undefined || employer.accounts.length === 0 ? null : companyCircles(employer)
   if (circles !== null) host.after(circles)

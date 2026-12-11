@@ -27,11 +27,12 @@ const fetchedState = async (url: string): Promise<string> => {
   return response.text()
 }
 
-export type PageKind = "vacancy" | "search" | "other"
+export type PageKind = "vacancy" | "search" | "employer" | "other"
 
 export const pageKind = (url: URL = new URL(location.href)): PageKind => {
   if (/^\/vacancy\/\d+/.test(url.pathname)) return "vacancy"
   if (url.pathname.startsWith("/search/vacancy")) return "search"
+  if (/^\/employer\/\d+\/?$/.test(url.pathname)) return "employer"
   return "other"
 }
 
@@ -70,4 +71,16 @@ export const readVacancy = async (fresh: boolean): Promise<VacancyDraft> => {
 export const readSearch = async (fresh: boolean): Promise<ReadonlyArray<VacancyDraft>> => {
   const html = await stateHtml(fresh)
   return parseSearchHtml(html).cards.map(draftFromCard)
+}
+
+/** Читает поисковое представление списка компании для автосохранения карточек. */
+export const readEmployerSearch = async (): Promise<ReadonlyArray<VacancyDraft>> => {
+  const id = /^\/employer\/(\d+)/.exec(location.pathname)?.[1]
+  if (id === undefined) return []
+  const url = new URL("/search/vacancy", location.origin)
+  for (const [key, value] of new URL(location.href).searchParams) {
+    if (key !== "tab" && key !== "hhtmFrom") url.searchParams.append(key, value)
+  }
+  url.searchParams.set("employer_id", id)
+  return parseSearchHtml(await fetchedState(url.toString())).cards.map(draftFromCard)
 }

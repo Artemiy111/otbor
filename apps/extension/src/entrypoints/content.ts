@@ -1,19 +1,18 @@
 import { defineContentScript } from "wxt/utils/define-content-script"
 import { browser } from "wxt/browser"
-import type { EmployerLookupItem, VacancyDraft, VacancyLookupItem } from "@otbor/contract"
+import type { EmployerLookupItem, VacancyDraft } from "@otbor/contract"
 import type { CaptureReply, Reply, Request, Settings } from "@/messages.ts"
 import {
-  hasUnpaintedCards,
   onVacancySync,
-  paintCards,
   renderVacancy,
   vacancyRowsMissing,
   type PanelState
 } from "@/overlay.ts"
-import { employerExternalIdOf, externalIdOf, pageKind, readSearch, readVacancy } from "@/page.ts"
+import { employerExternalIdOf, externalIdOf, pageKind, readEmployerSearch, readSearch, readVacancy } from "@/page.ts"
 import { loadSettings } from "@/settings.ts"
 import { startResponseWatch } from "@/respond.ts"
 import { installPerf, lazyImages } from "@/perf.ts"
+import { cardIds, createCardController } from "@/cards.ts"
 
 export default defineContentScript({
   matches: ["*://*.hh.ru/*"],
@@ -29,7 +28,6 @@ export default defineContentScript({
     const isOffline = (message: string): boolean => /fetch|network|ECONNREFUSED|Failed to|RpcClientError|Transport/i.test(message)
 
     let running = false
-    let cards: ReadonlyMap<string, VacancyLookupItem> = new Map()
     let employerAccounts: ReadonlyMap<string, EmployerLookupItem> = new Map()
     let panel: {
       readonly state: PanelState
@@ -62,6 +60,9 @@ export default defineContentScript({
       }
     }
 
+    const cardController = createCardController(send, employers)
+    const cardControllerNeedsData = () => cardIds().some((id) => !cardController.has(id))
+
     let lastUrl = ""
     let responses: ReturnType<typeof startResponseWatch> | null = null
 
@@ -69,6 +70,7 @@ export default defineContentScript({
     const run = async (fresh: boolean, force = false): Promise<void> => {
       if (running) return
       running = true
+      if (lastUrl !== location.href) cardController.reset()
       lastUrl = location.href
       const settings: Settings = await loadSettings()
       const kind = pageKind()
@@ -92,19 +94,13 @@ export default defineContentScript({
           const item = items.find((i) => i.externalId === externalId)
           show({ status: "ok", item, saved }, settings)
           await responses?.maybeOpen(settings).catch((error) => console.warn("[otbor] open response", error))
-        } else if (kind === "search") {
-          const drafts = await readSearch(fresh)
-          if (drafts.length === 0) return
-          const ids = drafts.map((d) => d.externalId)
-          const items = settings.autoCapture
-            ? (await send<CaptureReply>({ type: "capture", drafts, evaluate: false })).items
-            : await send<CaptureReply["items"]>({ type: "lookup", externalIds: ids })
-          employerAccounts = await employers([
-            ...drafts.map((d) => d.employer?.externalId),
-            ...Array.from(document.querySelectorAll("[data-qa='vacancy-serp__vacancy']"), (card) => employerExternalIdOf(card))
-          ])
-          cards = new Map(items.map((i) => [i.externalId, i]))
-          paintCards(cards, settings.webUrl, employerAccounts)
+        } else if (kind === "search" || kind === "employer") {
+          if (kind === "search") await cardController.update(settings, await readSearch(fresh))
+          else {
+            const visible = new Set(cardIds())
+            const drafts = settings.autoCapture && visible.size > 0 ? await readEmployerSearch().catch(() => []) : []
+            await cardController.update(settings, drafts.filter((draft) => visible.has(draft.externalId)))
+          }
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
@@ -126,15 +122,23 @@ export default defineContentScript({
     // hh is a React app: it re-renders cards and the header block after we paint.
     // Repaint from the cached data (no requests) whenever our markup is gone.
     let repaint: ReturnType<typeof setTimeout> | undefined
+    let updatingCards = false
     const watch = () => {
       new MutationObserver(() => {
         clearTimeout(repaint)
         repaint = setTimeout(() => {
           responses?.check()
-          if (pageKind() === "search") lazyImages()
+          if (pageKind() === "search" || pageKind() === "employer") lazyImages()
           if (running) return
-          if (pageKind() === "search" && (cards.size > 0 || employerAccounts.size > 0) && hasUnpaintedCards()) {
-            void loadSettings().then((settings) => paintCards(cards, settings.webUrl, employerAccounts))
+          if ((pageKind() === "search" || pageKind() === "employer") && !updatingCards) {
+            updatingCards = true
+            void loadSettings().then(async (settings) => {
+              const drafts = pageKind() === "employer" && settings.autoCapture && cardControllerNeedsData()
+                ? await readEmployerSearch().catch(() => [])
+                : []
+              const visible = new Set(cardIds())
+              await cardController.update(settings, pageKind() === "employer" ? drafts.filter((draft) => visible.has(draft.externalId)) : drafts)
+            }).catch((error) => console.warn("[otbor] cards", error)).finally(() => { updatingCards = false })
           }
           if (pageKind() === "vacancy" && panel !== null && vacancyRowsMissing()) {
             renderVacancy(panel.state, panel.settings, panel.employers)
