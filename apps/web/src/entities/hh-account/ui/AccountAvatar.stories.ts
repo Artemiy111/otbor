@@ -26,10 +26,11 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const Default: Story = {}
+export const Default: Story = { name: "Кружок с инициалами" }
 
 /** Один шрифт-размер на шкалу: инициалы не «прыгают» при смене места. */
 export const Sizes: Story = {
+  name: "Размеры",
   render: (args) => ({
     components: { AccountAvatar },
     setup: () => ({ args }),
@@ -45,22 +46,30 @@ export const Sizes: Story = {
 
 /** Цвет по умолчанию выводится из id аккаунта — один и тот же всегда. */
 export const AutomaticColors: Story = {
+  name: "Аккаунты и цвета",
   render: () => ({
     components: { AccountAvatar },
     setup: () => ({
-      accounts: ["account-alpha", "account-beta", "account-gamma", "account-delta", "account-epsilon", "account-zeta"].map(
-        (id) => ({ id, color: defaultHhAccountColor(id) })
-      )
+      accounts: [
+        { id: "account-alpha", name: "Анна Кузнецова" },
+        { id: "account-beta", name: "Иван Петров" },
+        { id: "account-gamma", name: "Мария Смирнова" },
+        { id: "account-delta", name: "Алексей Волков" }
+      ].map((account) => ({ ...account, color: defaultHhAccountColor(account.id) }))
     }),
     template: `
-      <div class="flex flex-wrap gap-3">
-        <AccountAvatar v-for="account in accounts" :key="account.id" :name="account.id" :color="account.color" size="lg" />
+      <div class="flex flex-wrap gap-5">
+        <div v-for="account in accounts" :key="account.id" class="flex flex-col items-center gap-2">
+          <AccountAvatar :name="account.name" :color="account.color" size="lg" />
+          <span class="text-xs text-muted-foreground">{{ account.name }}</span>
+        </div>
       </div>`
   })
 }
 
 /** Точка сессии: зелёная — вход на hh активен, красная — нет. */
 export const Session: Story = {
+  name: "Состояние сессии",
   render: (args) => ({
     components: { AccountAvatar },
     setup: () => ({ args }),
@@ -80,6 +89,7 @@ export const Session: Story = {
 
 /** До двух инициалов; пустое имя — вопросительный знак, а не пустой круг. */
 export const Names: Story = {
+  name: "Разные имена",
   render: () => ({
     components: { AccountAvatar },
     setup: () => ({
