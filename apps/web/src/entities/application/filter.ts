@@ -17,6 +17,8 @@ export interface ApplicationFilter {
   readonly mode: ApplicationModeFilter | null
   /** Id аккаунта или `all`; `null` - не задан, страница берёт свой умолчательный. */
   readonly account: string | null
+  /** Сопроводительное письмо: `has` - только с письмом, `none` - без него. */
+  readonly letter: "has" | "none" | null
   /** Подстрока названия вакансии или компании. */
   readonly q: string
 }
@@ -27,6 +29,7 @@ export const EMPTY_FILTER: ApplicationFilter = {
   reason: null,
   mode: null,
   account: null,
+  letter: null,
   q: ""
 }
 
@@ -68,6 +71,8 @@ const isState = (value: string | null): value is string =>
 const isReason = (value: string | null): value is string =>
   value !== null && Object.hasOwn(BLOCKED_REASON_LABELS, value)
 
+const isLetter = (value: string | null): value is "has" | "none" => value === "has" || value === "none"
+
 /** Вкладка, в которую попадает состояние; пропущенные видны только во «Всех». */
 export const tabOfState = (state: string): ApplicationTab =>
   (["attention", "active", "sent"] as const).find((tab) => TAB_STATES[tab].includes(state)) ?? "all"
@@ -78,8 +83,8 @@ export const filterStates = (filter: ApplicationFilter): ReadonlyArray<string> =
 
 /**
  * Читает фильтр из адреса. Поддерживает `?state=`, `?tab=attention|active|sent|all`,
- * `?reason=`, `?auto=1|manual|drafts|auto`, `?account=` и `?q=`. Неизвестные
- * значения молча отбрасываются: старая закладка не должна ломать страницу.
+ * `?reason=`, `?auto=1|manual|drafts|auto`, `?account=`, `?letter=has|none` и `?q=`.
+ * Неизвестные значения молча отбрасываются: старая закладка не должна ломать страницу.
  */
 export const parseFilter = (search: string): ApplicationFilter => {
   const params = new URLSearchParams(search)
@@ -87,6 +92,7 @@ export const parseFilter = (search: string): ApplicationFilter => {
   const tab = params.get("tab")
   const auto = params.get("auto")
   const account = params.get("account")
+  const letter = params.get("letter")
   const resolvedState = isState(state) ? state : null
   return {
     tab: isTab(tab) ? tab : resolvedState !== null ? tabOfState(resolvedState) : "all",
@@ -94,6 +100,7 @@ export const parseFilter = (search: string): ApplicationFilter => {
     reason: isReason(params.get("reason")) ? params.get("reason") : null,
     mode: auto === "1" ? "any_auto" : isMode(auto) ? auto : null,
     account: account !== null && account !== "" ? account : null,
+    letter: isLetter(letter) ? letter : null,
     q: params.get("q")?.trim() ?? ""
   }
 }
@@ -107,6 +114,7 @@ export const filterToSearch = (filter: ApplicationFilter): string => {
   if (filter.reason !== null) params.set("reason", filter.reason)
   if (filter.mode !== null) params.set("auto", filter.mode === "any_auto" ? "1" : filter.mode)
   if (filter.account !== null) params.set("account", filter.account)
+  if (filter.letter !== null) params.set("letter", filter.letter)
   if (filter.q !== "") params.set("q", filter.q)
   return params.toString()
 }
@@ -130,6 +138,7 @@ export const encodeContext = (filter: ApplicationFilter): string => {
   if (filter.reason !== null) parts.push(`reason:${filter.reason}`)
   if (filter.mode !== null) parts.push(`auto:${filter.mode}`)
   if (filter.account !== null) parts.push(`account:${encodeURIComponent(filter.account)}`)
+  if (filter.letter !== null) parts.push(`letter:${filter.letter}`)
   if (filter.q !== "") parts.push(`q:${encodeURIComponent(filter.q)}`)
   return parts.join(";")
 }
@@ -171,6 +180,7 @@ export interface FilterableApplication {
   readonly hhAccountId: string
   readonly vacancyTitle?: string
   readonly employerName?: string | null
+  readonly hasLetter?: boolean | null
 }
 
 /** Тот же фильтр на клиенте: запасной путь, пока сервер не знает `ApplicationsSearch`. */
@@ -182,6 +192,9 @@ export const matchesFilter = (row: FilterableApplication, filter: ApplicationFil
   if (filter.mode === "any_auto" && row.autoRun == null) return false
   if ((filter.mode === "drafts" || filter.mode === "auto") && row.autoRun !== filter.mode) return false
   if (filter.account !== null && filter.account !== "all" && row.hhAccountId !== filter.account) return false
+  // «Без письма» - и пустое письмо, и отклик без кита: письма в отклике нет.
+  if (filter.letter === "has" && row.hasLetter !== true) return false
+  if (filter.letter === "none" && row.hasLetter === true) return false
   if (filter.q !== "") {
     const needle = filter.q.toLowerCase()
     const haystack = `${row.vacancyTitle ?? ""} ${row.employerName ?? ""}`.toLowerCase()

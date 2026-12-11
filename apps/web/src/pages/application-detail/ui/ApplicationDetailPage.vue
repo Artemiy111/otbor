@@ -4,7 +4,7 @@ import { useQuery } from "@pinia/colada"
 import { useIntervalFn } from "@vueuse/core"
 import { BLOCKED_REASON_LABELS, decisionReasonDetail, describeKitAnswer } from "@otbor/contract"
 import { ArrowRight, CircleAlert, LoaderCircle, Undo2 } from "@lucide/vue"
-import { applicationApi, applicationKeys, applicationLinkFrom, contextFromSearch, filterToSearch } from "@/entities/application"
+import { applicationApi, applicationKeys, applicationLinkFrom, contextFromSearch, EMPTY_FILTER, filterToSearch } from "@/entities/application"
 import {
   autoApplyApi,
   employerResponse,
@@ -92,7 +92,7 @@ const resumesQuery = useQuery({ key: () => resumeKeys.list(), query: () => resum
 
 const context = computed(() => contextFromSearch(locationSearch.value))
 const queueQuery = useQuery({
-  key: () => ["applications", "queue", filterToSearch(context.value ?? { tab: "all", state: null, reason: null, mode: null, account: null, q: "" })] as const,
+  key: () => ["applications", "queue", filterToSearch(context.value ?? EMPTY_FILTER)] as const,
   query: () =>
     applicationApi.search({
       filter: context.value!,

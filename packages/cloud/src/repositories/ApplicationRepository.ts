@@ -44,12 +44,18 @@ export interface ApplicationRow {
   readonly updated_at: Date
 }
 
+/**
+ * Есть ли в последнем ките непустое письмо: `true` - есть, `false` - пустое,
+ * `null` - кита ещё не было. Один подзапрос отдаёт и колонку `has_letter`, и
+ * фильтр по письму в `search`.
+ */
+const letterSql = sql`(select k.letter is not null and btrim(k.letter) <> ''
+   from application_kit k where k.application_id = a.id
+   order by k.created_at desc limit 1)`
+
 const selection = sql`
   select a.*, v.title as vacancy_title, e.name as employer_name,
-    -- Есть ли в последнем ките непустое письмо; null, пока кита нет.
-    (select k.letter is not null and btrim(k.letter) <> ''
-       from application_kit k where k.application_id = a.id
-       order by k.created_at desc limit 1) as has_letter
+    ${letterSql} as has_letter
   from application a
   join vacancy v on v.id = a.vacancy_id
   left join employer e on e.id = v.employer_id
@@ -202,6 +208,11 @@ export interface SearchOptions {
   readonly blockedReason?: string
   readonly mode?: "manual" | "drafts" | "auto" | "any_auto"
   readonly search?: string
+  /** `true` - только с письмом, `false` - без письма (в том числе без кита). */
+  readonly hasLetter?: boolean
+  /** `updated` (по умолчанию) или `letter`; направление `desc`, если не задано. */
+  readonly sort?: "updated" | "letter"
+  readonly sortDirection?: "asc" | "desc"
   readonly limit?: number
   readonly offset?: number
 }
@@ -245,13 +256,28 @@ export const search = (
         ${text === ""
           ? sql``
           : sql`and (v.title ilike ${likePattern(text)} escape '\\' or e.name ilike ${likePattern(text)} escape '\\')`}
+        ${options.hasLetter === undefined
+          ? sql``
+          : options.hasLetter
+            ? sql`and ${letterSql} is true`
+            : sql`and ${letterSql} is not true`}
     `
     const limit = Math.min(Math.max(options.limit ?? 50, 1), 200)
     const offset = Math.max(options.offset ?? 0, 0)
+    // Строки без кита (`has_letter is null`) стоят в конце при любом направлении:
+    // это не «без письма», а «письмо ещё не готовили».
+    const order =
+      options.sort === "letter"
+        ? options.sortDirection === "asc"
+          ? sql`${letterSql} asc nulls last, a.updated_at desc, a.id desc`
+          : sql`${letterSql} desc nulls last, a.updated_at desc, a.id desc`
+        : options.sort === "updated" && options.sortDirection === "asc"
+          ? sql`a.updated_at asc, a.id asc`
+          : sql`a.updated_at desc, a.id desc`
     const rows = (yield* tx.execute(sql`
       ${selection}
       where ${where}
-      order by a.updated_at desc, a.id desc
+      order by ${order}
       limit ${limit} offset ${offset}
     `)).rows as unknown as ReadonlyArray<ApplicationRow>
     const [totalRow] = (yield* tx.execute(sql`

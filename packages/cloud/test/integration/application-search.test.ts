@@ -46,19 +46,34 @@ if (!integrationEnabled || serverUrl === null) {
       })
     )
 
-  const insert = (
+  const insert = async (
     userId: string,
     accountId: string,
     vacancyId: string,
     fields: { readonly state: string; readonly blockedReason?: string; readonly autoRun?: string }
-  ) =>
-    runAs(
+  ): Promise<string> => {
+    const result = await runAs(
       userId,
       ownerTx((tx) =>
         tx.execute(sql`
           insert into application (user_id, hh_account_id, vacancy_id, state, blocked_reason, auto_run)
           values (${userId}, ${accountId}, ${vacancyId}, ${fields.state},
                   ${fields.blockedReason ?? null}, ${fields.autoRun ?? null})
+          returning id
+        `)
+      )
+    )
+    return String((result.rows[0] as { readonly id: string }).id)
+  }
+
+  /** Кит с письмом; пустая строка - кит без письма. */
+  const insertKit = (userId: string, applicationId: string, letter: string) =>
+    runAs(
+      userId,
+      ownerTx((tx) =>
+        tx.execute(sql`
+          insert into application_kit (user_id, application_id, form_hash, letter)
+          values (${userId}, ${applicationId}, ${`hash-${letter.length}`}, ${letter})
         `)
       )
     )
@@ -72,10 +87,17 @@ if (!integrationEnabled || serverUrl === null) {
       const titles = ["Rust dev", "Go dev", "100% Python", "Java dev", "Kotlin dev"]
       const vacancies = await Promise.all(titles.map((title, index) => seedVacancyTitled(`as-${index}`, title)))
       await insert(tenant.userId, tenant.accountId, vacancies[0]!, { state: "needs_human", blockedReason: "captcha" })
-      await insert(tenant.userId, tenant.accountId, vacancies[1]!, { state: "needs_human", blockedReason: "no_resume", autoRun: "auto" })
+      const letterlessId = await insert(tenant.userId, tenant.accountId, vacancies[1]!, {
+        state: "needs_human",
+        blockedReason: "no_resume",
+        autoRun: "auto"
+      })
       await insert(tenant.userId, tenant.accountId, vacancies[2]!, { state: "draft", autoRun: "drafts" })
-      await insert(tenant.userId, tenant.accountId, vacancies[3]!, { state: "submitted" })
+      const letteredId = await insert(tenant.userId, tenant.accountId, vacancies[3]!, { state: "submitted" })
       await insert(tenant.userId, second, vacancies[4]!, { state: "failed", blockedReason: "captcha" })
+      // У одного отклика письмо есть, у другого кит пустой, у третьего кита нет вовсе.
+      await insertKit(tenant.userId, letteredId, "Здравствуйте! Хочу к вам.")
+      await insertKit(tenant.userId, letterlessId, "")
       // Чужой отклик не виден ни в итоге, ни в счётчиках.
       const foreign = await seedVacancyTitled("as-foreign", "Foreign dev")
       await insert(other.userId, other.accountId, foreign, { state: "needs_human", blockedReason: "captcha" })
@@ -118,6 +140,24 @@ if (!integrationEnabled || serverUrl === null) {
       expect((await search(tenant.userId, { search: "rust" })).total).toBe(1)
       expect((await search(tenant.userId, { search: "100%" })).items.map((item) => item.vacancyTitle)).toEqual(["100% Python"])
       expect((await search(tenant.userId, { search: "%" })).total).toBe(1)
+
+      // Письмо: `has` - только непустое, `none` - пустое и без кита.
+      expect((await search(tenant.userId, { hasLetter: true })).items.map((item) => item.vacancyTitle)).toEqual([
+        "Java dev"
+      ])
+      expect((await search(tenant.userId, { hasLetter: false })).total).toBe(4)
+
+      // Порядок по письму: с письмом вперёд или без письма вперёд, строки без кита всегда в конце.
+      const lettersFirst = await search(tenant.userId, { sort: "letter", sortDirection: "desc" })
+      expect(lettersFirst.items[0]?.vacancyTitle).toBe("Java dev")
+      expect(lettersFirst.items.slice(-3).every((item) => item.hasLetter === null)).toBe(true)
+      const noLetterFirst = await search(tenant.userId, { sort: "letter", sortDirection: "asc" })
+      expect(noLetterFirst.items.map((item) => item.hasLetter)).toEqual([false, true, null, null, null])
+
+      // Порядок по времени отклика.
+      const oldestFirst = await search(tenant.userId, { sort: "updated", sortDirection: "asc" })
+      expect(oldestFirst.items[0]?.vacancyTitle).toBe("Rust dev")
+      expect((await search(tenant.userId, {})).items[0]?.vacancyTitle).toBe("Kotlin dev")
     })
   })
 }

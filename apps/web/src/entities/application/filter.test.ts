@@ -25,21 +25,23 @@ describe("parseFilter", () => {
     expect(parseFilter("?state=skipped")).toMatchObject({ state: "skipped", tab: "all" })
   })
 
-  test("вкладка, причина, режим, аккаунт и поиск", () => {
-    expect(parseFilter("?tab=active&reason=captcha&auto=1&account=a1&q=rust")).toEqual({
+  test("вкладка, причина, режим, аккаунт, письмо и поиск", () => {
+    expect(parseFilter("?tab=active&reason=captcha&auto=1&account=a1&letter=has&q=rust")).toEqual({
       tab: "active",
       state: null,
       reason: "captcha",
       mode: "any_auto",
       account: "a1",
+      letter: "has",
       q: "rust"
     })
     expect(parseFilter("auto=drafts").mode).toBe("drafts")
     expect(parseFilter("auto=manual").mode).toBe("manual")
+    expect(parseFilter("letter=none").letter).toBe("none")
   })
 
   test("неизвестные значения отбрасываются", () => {
-    expect(parseFilter("?state=bogus&tab=nope&reason=zzz&auto=7")).toEqual(EMPTY_FILTER)
+    expect(parseFilter("?state=bogus&tab=nope&reason=zzz&auto=7&letter=maybe")).toEqual(EMPTY_FILTER)
   })
 })
 
@@ -56,6 +58,8 @@ describe("filterToSearch", () => {
       "state=failed&reason=captcha",
       "tab=active&auto=1",
       "reason=no_resume&auto=drafts&q=%D0%B3%D0%BE",
+      "letter=has",
+      "letter=none&tab=sent",
       "tab=attention&state=skipped"
     ]) {
       const filter = parseFilter(search)
@@ -103,7 +107,15 @@ describe("контекст очереди", () => {
 })
 
 describe("matchesFilter (запасной путь на клиенте)", () => {
-  const row = { state: "needs_human", blockedReason: "captcha", autoRun: "auto" as const, hhAccountId: "a1", vacancyTitle: "Rust Dev", employerName: "Acme" }
+  const row = {
+    state: "needs_human",
+    blockedReason: "captcha",
+    autoRun: "auto" as const,
+    hhAccountId: "a1",
+    vacancyTitle: "Rust Dev",
+    employerName: "Acme",
+    hasLetter: true
+  }
   test("совпадает и отсекает по каждому полю", () => {
     expect(matchesFilter(row, parseFilter("?tab=attention"))).toBe(true)
     expect(matchesFilter(row, parseFilter("?tab=sent"))).toBe(false)
@@ -115,5 +127,13 @@ describe("matchesFilter (запасной путь на клиенте)", () => 
     expect(matchesFilter(row, parseFilter("?q=acme"))).toBe(true)
     expect(matchesFilter(row, parseFilter("?q=go"))).toBe(false)
     expect(matchesFilter(row, parseFilter("?account=a2"))).toBe(false)
+    expect(matchesFilter(row, parseFilter("?letter=has"))).toBe(true)
+    expect(matchesFilter(row, parseFilter("?letter=none"))).toBe(false)
+  })
+
+  test("«без письма» включает отклики без кита", () => {
+    expect(matchesFilter({ ...row, hasLetter: false }, parseFilter("?letter=none"))).toBe(true)
+    expect(matchesFilter({ ...row, hasLetter: null }, parseFilter("?letter=none"))).toBe(true)
+    expect(matchesFilter({ ...row, hasLetter: null }, parseFilter("?letter=has"))).toBe(false)
   })
 })

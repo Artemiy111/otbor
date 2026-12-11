@@ -56,12 +56,42 @@ export interface ApplicationSearchInput {
   readonly filter: ApplicationFilter
   /** Уже выбранный аккаунт (id) или `undefined` - все. */
   readonly hhAccountId?: string
+  /** Поле порядка: `updated` (по умолчанию) или `letter`. */
+  readonly sort?: "updated" | "letter"
+  readonly sortDirection?: "asc" | "desc"
   readonly limit: number
   readonly offset: number
 }
 
 /** Сколько откликов отдаёт `ApplicationsList`; запасной путь не видит дальше. */
 const LIST_CAP = 200
+
+/**
+ * Порядок для запасного пути без сервера. Строки без кита (`hasLetter` null)
+ * стоят в конце при любом направлении, как и в SQL.
+ */
+const sortRows = (
+  rows: ReadonlyArray<ApplicationRecord>,
+  sort: "updated" | "letter" | undefined,
+  direction: "asc" | "desc" | undefined
+): ReadonlyArray<ApplicationRecord> => {
+  if (sort === undefined) return rows
+  const flip = direction === "asc" ? 1 : -1
+  const rank = (row: ApplicationRecord): number => (row.hasLetter === true ? 1 : row.hasLetter === false ? 0 : -1)
+  return [...rows].sort((left, right) => {
+    if (sort === "updated") {
+      const byTime = Date.parse(left.updatedAt) - Date.parse(right.updatedAt)
+      return byTime * flip
+    }
+    const l = rank(left)
+    const r = rank(right)
+    if (l === -1 || r === -1) {
+      if (l === r) return 0
+      return l === -1 ? 1 : -1
+    }
+    return (l - r) * flip
+  })
+}
 
 /** Пока сервер не обновлён, `ApplicationsSearch` не существует: после первой неудачи не пробуем снова. */
 let searchSupported = true
@@ -160,6 +190,9 @@ export const applicationApi = {
             blockedReason: filter.reason ?? undefined,
             mode: filter.mode ?? undefined,
             search: filter.q === "" ? undefined : filter.q,
+            hasLetter: filter.letter === null ? undefined : filter.letter === "has",
+            sort: input.sort,
+            sortDirection: input.sortDirection,
             limit: input.limit,
             offset: input.offset
           })
@@ -172,7 +205,11 @@ export const applicationApi = {
       }
     }
     const rows = await applicationApi.list({ limit: LIST_CAP, hhAccountId: input.hhAccountId })
-    const matching = rows.filter((row) => matchesFilter(row, { ...filter, account: null }))
+    const matching = sortRows(
+      rows.filter((row) => matchesFilter(row, { ...filter, account: null })),
+      input.sort,
+      input.sortDirection
+    )
     const byState: Record<string, number> = {}
     for (const row of rows) byState[row.state] = (byState[row.state] ?? 0) + 1
     return {

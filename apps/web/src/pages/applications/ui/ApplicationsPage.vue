@@ -3,7 +3,7 @@ import { computed, h, ref, watch } from "vue"
 import { useMutation, useQuery } from "@pinia/colada"
 import { useDebounceFn, useIntervalFn } from "@vueuse/core"
 import { BLOCKED_REASON_LABELS, type ApplicationRecord, type HhAccountRecord } from "@otbor/contract"
-import type { ColumnDef, PaginationState } from "@tanstack/vue-table"
+import type { ColumnDef, PaginationState, SortingState } from "@tanstack/vue-table"
 import { CircleAlert, ExternalLink, RotateCcw, Search, SkipForward, X } from "@lucide/vue"
 import { resumeApi, resumeKeys } from "@/entities/resume"
 import {
@@ -51,12 +51,14 @@ import {
   Button,
   DataTable,
   EmptyState,
+  filterableHeader,
   Input,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  sortableHeader,
   useToast
 } from "@/shared/ui"
 import { PageHeader } from "@/widgets/page-header"
@@ -84,15 +86,36 @@ const onPagination = (state: PaginationState) => {
   pageIndex.value = state.pageIndex
 }
 
+/** Порядок задаёт сервер: клиент знает только, что значит колонка. */
+const sorting = ref<SortingState>([])
+const onSorting = (state: SortingState) => {
+  sorting.value = state
+}
+const sortInput = computed<{ sort?: "updated" | "letter"; sortDirection?: "asc" | "desc" }>(() => {
+  const entry = sorting.value[0]
+  if (entry === undefined) return {}
+  const sort = entry.id === "letter" ? "letter" : entry.id === "updatedAt" ? "updated" : null
+  if (sort === null) return {}
+  return { sort, sortDirection: entry.desc ? "desc" : "asc" }
+})
+const sortKey = computed(() => `${sortInput.value.sort ?? "updated"}:${sortInput.value.sortDirection ?? "desc"}`)
+
 /* ---- данные ---------------------------------------------------------------------- */
 
 const query = useQuery({
   key: () =>
-    applicationKeys.search(filterToSearch(filter.value), accountScope.value, pageIndex.value * pageSize.value, pageSize.value),
+    applicationKeys.search(
+      filterToSearch(filter.value),
+      accountScope.value,
+      pageIndex.value * pageSize.value,
+      pageSize.value,
+      sortKey.value
+    ),
   query: () =>
     applicationApi.search({
       filter: filter.value,
       hhAccountId: hhAccountId.value,
+      ...sortInput.value,
       limit: pageSize.value,
       offset: pageIndex.value * pageSize.value
     })
@@ -155,6 +178,11 @@ const modeOptions = [
   { value: "drafts", label: "Черновики" },
   { value: "auto", label: "Авто" }
 ]
+const letterOptions = [
+  { value: "all", label: "Любое письмо" },
+  { value: "has", label: "С письмом" },
+  { value: "none", label: "Без письма" }
+]
 const accountOptions = computed(() => [
   { value: "all", label: "Все аккаунты", color: undefined as string | undefined },
   ...accounts.value.map((account: HhAccountRecord) => ({
@@ -178,10 +206,22 @@ const onSearch = (value: string | number | undefined) => {
   void commitSearch(text)
 }
 
+const setAccount = (value: string) => setFilter({ ...filter.value, account: value === "all" ? null : value })
+const setMode = (value: string) =>
+  setFilter({ ...filter.value, mode: value === "all" ? null : (value as ApplicationFilter["mode"]) })
+const setLetter = (value: string) =>
+  setFilter({ ...filter.value, letter: value === "all" ? null : (value as "has" | "none") })
+
 const hasSecondary = computed(
-  () => filter.value.reason !== null || filter.value.mode !== null || filter.value.account !== null || filter.value.q !== ""
+  () =>
+    filter.value.reason !== null ||
+    filter.value.mode !== null ||
+    filter.value.account !== null ||
+    filter.value.letter !== null ||
+    filter.value.q !== ""
 )
-const resetFilter = () => setFilter({ tab: "all", state: null, reason: null, mode: null, account: null, q: "" })
+const resetFilter = () =>
+  setFilter({ tab: "all", state: null, reason: null, mode: null, account: null, letter: null, q: "" })
 
 /* ---- действия над строками --------------------------------------------------------- */
 
@@ -332,7 +372,11 @@ const columns = computed<ColumnDef<ApplicationRecord>[]>(() => [
   },
   {
     id: "account",
-    header: "Аккаунт",
+    header: filterableHeader<ApplicationRecord>("Аккаунт", {
+      value: () => accountScope.value,
+      options: () => accountOptions.value,
+      onChange: setAccount
+    }),
     enableSorting: false,
     meta: { class: "max-xl:hidden" },
     cell: ({ row }) =>
@@ -351,8 +395,12 @@ const columns = computed<ColumnDef<ApplicationRecord>[]>(() => [
   },
   {
     id: "letter",
-    header: "Письмо",
-    enableSorting: false,
+    accessorFn: (row) => row.hasLetter,
+    header: filterableHeader<ApplicationRecord>("Письмо", {
+      value: () => filter.value.letter ?? "all",
+      options: () => letterOptions,
+      onChange: setLetter
+    }),
     meta: { class: "max-xl:hidden" },
     cell: ({ row }) => {
       const has = row.original.hasLetter
@@ -374,15 +422,19 @@ const columns = computed<ColumnDef<ApplicationRecord>[]>(() => [
   },
   {
     id: "mode",
-    header: "Режим",
+    header: filterableHeader<ApplicationRecord>("Режим", {
+      value: () => filter.value.mode ?? "all",
+      options: () => modeOptions,
+      onChange: setMode
+    }),
     enableSorting: false,
     meta: { class: "max-xl:hidden" },
     cell: ({ row }) => h(Badge, { variant: modeTone(row.original.autoRun) }, () => modeLabel(row.original.autoRun))
   },
   {
     id: "updatedAt",
-    header: "Обновлён",
-    enableSorting: false,
+    accessorFn: (row) => row.updatedAt,
+    header: sortableHeader<ApplicationRecord>("Обновлён"),
     meta: { class: "max-xl:hidden" },
     cell: ({ row }) =>
       h(
@@ -581,31 +633,40 @@ const stateChip = computed(() => (filter.value.state === null ? null : applicati
           </SelectItem>
         </SelectContent>
       </Select>
-      <Select
-        :model-value="accountScope"
-        @update:model-value="(value) => setFilter({ ...filter, account: value === 'all' ? null : String(value) })"
-      >
-        <SelectTrigger class="h-9 w-[190px]" aria-label="Аккаунт"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectItem v-for="option in accountOptions" :key="option.value" :value="option.value">
-            <span class="inline-flex items-center gap-2">
-              <span v-if="option.color" class="size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: option.color }" />
+      <!-- До xl колонки Аккаунт, Письмо и Режим скрыты: их фильтры живут в этой строке. -->
+      <div class="xl:hidden">
+        <Select :model-value="accountScope" @update:model-value="(value) => setAccount(String(value))">
+          <SelectTrigger class="h-9 w-[190px]" aria-label="Аккаунт"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="option in accountOptions" :key="option.value" :value="option.value">
+              <span class="inline-flex items-center gap-2">
+                <span v-if="option.color" class="size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: option.color }" />
+                {{ option.label }}
+              </span>
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div class="xl:hidden">
+        <Select :model-value="filter.mode ?? 'all'" @update:model-value="(value) => setMode(String(value))">
+          <SelectTrigger class="h-9 w-[160px]" aria-label="Режим"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="option in modeOptions" :key="option.value" :value="option.value">
               {{ option.label }}
-            </span>
-          </SelectItem>
-        </SelectContent>
-      </Select>
-      <Select
-        :model-value="filter.mode ?? 'all'"
-        @update:model-value="(value) => setFilter({ ...filter, mode: value === 'all' ? null : (String(value) as ApplicationFilter['mode']) })"
-      >
-        <SelectTrigger class="h-9 w-[160px]" aria-label="Режим"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectItem v-for="option in modeOptions" :key="option.value" :value="option.value">
-            {{ option.label }}
-          </SelectItem>
-        </SelectContent>
-      </Select>
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div class="xl:hidden">
+        <Select :model-value="filter.letter ?? 'all'" @update:model-value="(value) => setLetter(String(value))">
+          <SelectTrigger class="h-9 w-[160px]" aria-label="Сопроводительное письмо"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="option in letterOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
       <Button v-if="hasSecondary || filter.state !== null" variant="ghost" size="sm" @click="resetFilter">Сбросить</Button>
       <p class="ml-auto text-sm text-muted-foreground tabular-nums" aria-live="polite">
         <template v-if="page">{{ totalLabel }}</template>
@@ -649,11 +710,13 @@ const stateChip = computed(() => (filter.value.state === null ? null : applicati
       :is-loading="query.isPending.value"
       :loading-row-count="8"
       server-side
+      :initial-sorting="sorting"
       :row-count="total"
       :page-size="pageSize"
       :page-size-options="[...PAGE_SIZES]"
       :row-numbers="false"
       cards
+      @update:sorting="onSorting"
       @update:pagination="onPagination"
     >
       <template #empty>

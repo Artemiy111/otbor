@@ -32,8 +32,9 @@ export const ApplicationsList = Rpc.make("ApplicationsList", {
 
 /**
  * Страница откликов с настоящим итогом: фильтры по состояниям, причине
- * остановки, режиму и поиск, `offset` / `limit` (до 200) и счётчики по
- * состояниям. `ApplicationsList` остаётся для CLI и MCP.
+ * остановки, режиму, письму и поиск, порядок по свежести или наличию письма,
+ * `offset` / `limit` (до 200) и счётчики по состояниям. `ApplicationsList`
+ * остаётся для CLI и MCP.
  */
 export const ApplicationsSearch = Rpc.make("ApplicationsSearch", {
   payload: Schema.Struct({
@@ -46,6 +47,15 @@ export const ApplicationsSearch = Rpc.make("ApplicationsSearch", {
     mode: Schema.optional(Schema.Literals(["manual", "drafts", "auto", "any_auto"])),
     /** Подстрока названия вакансии или компании. */
     search: Schema.optional(Schema.String),
+    /**
+     * Письмо в последнем ките: `true` - есть непустое, `false` - нет письма
+     * (или кита ещё не было). Не задано - без ограничения.
+     */
+    hasLetter: Schema.optional(Schema.Boolean),
+    /** Поле порядка: `updated` (по умолчанию, свежие сверху) или `letter` (по наличию письма). */
+    sort: Schema.optional(Schema.Literals(["updated", "letter"])),
+    /** Направление порядка; по умолчанию `desc`. Строки без кита всегда в конце. */
+    sortDirection: Schema.optional(Schema.Literals(["asc", "desc"])),
     limit: Schema.optional(Schema.Int),
     offset: Schema.optional(Schema.Int)
   }),
