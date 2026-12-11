@@ -67,7 +67,7 @@ import {
 } from "./local-models.ts"
 import { CrawlFinish, CrawlRunsList, CrawlSavePage, CrawlStart, CrawlStatus } from "./crawl.ts"
 import { DecisionsEvaluateBatch, DecisionsList } from "./decisions.ts"
-import { EmployersGet, EmployersList } from "./employers.ts"
+import { EmployersGet, EmployersList, EmployersLookup } from "./employers.ts"
 import { FitJudgeEnqueue, FitJudgementGet, FitJudgementSave, FitJudgementsList } from "./fit.ts"
 import {
   HhAccountRemove,
@@ -188,6 +188,7 @@ export const OtborRpcs = RpcGroup.make(
   MarketAnalyticsGet,
   EmployersList,
   EmployersGet,
+  EmployersLookup,
   BlacklistList,
   BlacklistUpsert,
   BlacklistRemove,

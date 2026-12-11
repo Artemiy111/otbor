@@ -1,4 +1,4 @@
-import type { BlacklistScope, EmployerBlacklistView, EmployerProfile, EmployerHydrationMissing, EmployerHydrationTarget, EmployerSummary } from "@otbor/contract"
+import type { BlacklistScope, EmployerBlacklistView, EmployerLookupItem, EmployerProfile, EmployerHydrationMissing, EmployerHydrationTarget, EmployerSummary } from "@otbor/contract"
 import { sql } from "drizzle-orm"
 import { Effect } from "effect"
 import type { Executor, RepoEffect } from "../db/Database.ts"
@@ -232,6 +232,71 @@ export const findById = (
         )
       })
     )
+
+interface EmployerLookupRow {
+  readonly external_id: string
+  readonly employer_name: string
+  readonly hh_account_id: string
+  readonly account_name: string | null
+  readonly account_color: string | null
+  readonly vacancies: number
+  readonly last_hh_status: string | null
+}
+
+/**
+ * История откликов компании по аккаунтам, для кружков возле названия на hh.ru.
+ * Считаем только реально отправленные отклики (`submitted`), включая те, на
+ * которые hh уже ответил отказом: «откликался в принципе» не исчезает.
+ */
+export const lookupRespondedAccounts = (
+  tx: Executor,
+  externalIds: ReadonlyArray<string>
+): RepoEffect<ReadonlyArray<EmployerLookupItem>> => {
+  const ids = [...new Set(externalIds)].filter((id) => id !== "").slice(0, 100)
+  if (ids.length === 0) return Effect.succeed([])
+  return tx
+    .execute(sql`
+      select e.external_id, e.name as employer_name,
+             h.id::text as hh_account_id,
+             coalesce(h.label, nullif(btrim(concat_ws(' ', h.first_name, h.last_name)), '')) as account_name,
+             h.color as account_color,
+             count(distinct a.vacancy_id)::int as vacancies,
+             (array_agg(a.hh_status order by a.updated_at desc)
+               filter (where a.hh_status is not null))[1] as last_hh_status
+      from employer e
+      join vacancy v on v.employer_id = e.id
+      join application a on a.vacancy_id = v.id and a.state = 'submitted'
+      join hh_account h on h.id = a.hh_account_id
+      where e.source = 'hh'
+        and e.external_id in (select json_array_elements_text(${JSON.stringify(ids)}::json))
+      group by e.id, e.external_id, e.name, h.id
+      order by e.external_id, h.created_at
+    `)
+    .pipe(
+      Effect.map((result) => {
+        const byEmployer = new Map<string, { name: string; accounts: Array<EmployerLookupItem["accounts"][number]> }>()
+        for (const row of result.rows as unknown as ReadonlyArray<EmployerLookupRow>) {
+          let employer = byEmployer.get(row.external_id)
+          if (employer === undefined) {
+            employer = { name: row.employer_name, accounts: [] }
+            byEmployer.set(row.external_id, employer)
+          }
+          employer.accounts.push({
+            hhAccountId: row.hh_account_id as EmployerLookupItem["accounts"][number]["hhAccountId"],
+            hhAccountName: row.account_name,
+            hhAccountColor: row.account_color,
+            vacancies: Number(row.vacancies),
+            lastHhStatus: row.last_hh_status
+          })
+        }
+        return [...byEmployer].map(([externalId, employer]) => ({
+          externalId,
+          name: employer.name,
+          accounts: employer.accounts
+        }))
+      })
+    )
+}
 
 interface EmployerTargetRow {
   readonly id: string

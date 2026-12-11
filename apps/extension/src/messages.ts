@@ -26,6 +26,8 @@ export type Request =
       readonly evaluate: boolean
     }
   | { readonly type: "lookup"; readonly externalIds: ReadonlyArray<string> }
+  /** История откликов в компаниях, для кружков возле названия. */
+  | { readonly type: "employers"; readonly externalIds: ReadonlyArray<string> }
   | { readonly type: "ping" }
   /** Drafts of one hh vacancy, for its response form. */
   | { readonly type: "drafts"; readonly externalId: string; readonly hhid: string | null }

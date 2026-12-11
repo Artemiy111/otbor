@@ -32,3 +32,39 @@ export const EmployersGet = Rpc.make("EmployersGet", {
   success: EmployerDetail,
   error: ApiError
 })
+
+/** Аккаунт, который уже откликался на вакансии этой компании. */
+export const EmployerRespondedAccount = Schema.Struct({
+  hhAccountId: HhAccountId,
+  /** Метка аккаунта или имя владельца. */
+  hhAccountName: Schema.NullOr(Schema.String),
+  hhAccountColor: Schema.NullOr(Schema.String),
+  /** Сколько вакансий компании этот аккаунт откликнул. */
+  vacancies: Schema.Int,
+  /** Последний статус отклика, который сообщил hh; null, если hh его ещё не назвал. */
+  lastHhStatus: Schema.NullOr(Schema.String)
+})
+
+export type EmployerRespondedAccount = typeof EmployerRespondedAccount.Type
+
+/**
+ * История откликов компании для расширения: возле названия компании видно,
+ * какими аккаунтами оператор уже откликался в неё, даже если у текущей
+ * вакансии откликов ещё нет.
+ */
+export const EmployerLookupItem = Schema.Struct({
+  externalId: Schema.String,
+  name: Schema.String,
+  accounts: Schema.Array(EmployerRespondedAccount)
+})
+
+export type EmployerLookupItem = typeof EmployerLookupItem.Type
+
+/** История откликов по внешним id работодателей. Неизвестные id просто отсутствуют. */
+export const EmployersLookup = Rpc.make("EmployersLookup", {
+  payload: Schema.Struct({
+    externalIds: Schema.Array(Schema.String)
+  }),
+  success: Schema.Array(EmployerLookupItem),
+  error: ApiError
+})

@@ -168,6 +168,7 @@ export const OtborHandlers = OtborRpcs.toLayer(
       AnalysisInsightsGet: ({ days }) => vacancyAnalysis.insights(days ?? 14),
       EmployersList: (payload) => corpus.employers(payload),
       EmployersGet: ({ id }) => corpus.employer(id),
+      EmployersLookup: ({ externalIds }) => corpus.employersLookup(externalIds),
       BlacklistList: (payload) => blacklist.list(payload),
       BlacklistUpsert: (payload) => blacklist.upsert(payload),
       BlacklistRemove: ({ id }) =>

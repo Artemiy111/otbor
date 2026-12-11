@@ -1,6 +1,6 @@
 import { defineContentScript } from "wxt/utils/define-content-script"
 import { browser } from "wxt/browser"
-import type { VacancyDraft, VacancyLookupItem } from "@otbor/contract"
+import type { EmployerLookupItem, VacancyDraft, VacancyLookupItem } from "@otbor/contract"
 import type { CaptureReply, Reply, Request, Settings } from "@/messages.ts"
 import {
   hasUnpaintedCards,
@@ -10,7 +10,7 @@ import {
   vacancyRowsMissing,
   type PanelState
 } from "@/overlay.ts"
-import { externalIdOf, pageKind, readSearch, readVacancy } from "@/page.ts"
+import { employerExternalIdOf, externalIdOf, pageKind, readSearch, readVacancy } from "@/page.ts"
 import { loadSettings } from "@/settings.ts"
 import { startResponseWatch } from "@/respond.ts"
 import { installPerf, lazyImages } from "@/perf.ts"
@@ -30,11 +30,36 @@ export default defineContentScript({
 
     let running = false
     let cards: ReadonlyMap<string, VacancyLookupItem> = new Map()
-    let panel: { readonly state: PanelState; readonly settings: Settings } | null = null
+    let employerAccounts: ReadonlyMap<string, EmployerLookupItem> = new Map()
+    let panel: {
+      readonly state: PanelState
+      readonly settings: Settings
+      readonly employers: ReadonlyMap<string, EmployerLookupItem>
+    } | null = null
 
     const show = (state: PanelState, settings: Settings): void => {
-      panel = { state, settings }
-      renderVacancy(state, settings)
+      panel = { state, settings, employers: employerAccounts }
+      renderVacancy(state, settings, employerAccounts)
+    }
+
+    /** История откликов по компаниям; сбой не мешает нарисовать остальное. */
+    const employers = async (
+      externalIds: ReadonlyArray<string | null | undefined>
+    ): Promise<ReadonlyMap<string, EmployerLookupItem>> => {
+      const ids = [...new Set(externalIds.filter((id): id is string => id != null && id !== ""))]
+      if (ids.length === 0) return new Map()
+      try {
+        const batches = await Promise.all(
+          Array.from({ length: Math.ceil(ids.length / 100) }, (_, index) =>
+            send<ReadonlyArray<EmployerLookupItem>>({ type: "employers", externalIds: ids.slice(index * 100, (index + 1) * 100) })
+          )
+        )
+        const items = batches.flat()
+        return new Map(items.map((item) => [item.externalId, item]))
+      } catch (error) {
+        console.warn("[otbor] employer lookup", error)
+        return new Map()
+      }
     }
 
     let lastUrl = ""
@@ -47,6 +72,7 @@ export default defineContentScript({
       lastUrl = location.href
       const settings: Settings = await loadSettings()
       const kind = pageKind()
+      employerAccounts = new Map()
       try {
         if (kind === "vacancy") {
           show({ status: "loading" }, settings)
@@ -54,12 +80,15 @@ export default defineContentScript({
           if (externalId === null) return
           let reply: CaptureReply | null = null
           let saved: "inserted" | "updated" | "skipped" = "skipped"
+          let employerId: string | null = employerExternalIdOf()
           if (settings.autoCapture || force) {
             const draft: VacancyDraft = await readVacancy(fresh)
+            employerId = draft.employer?.externalId ?? employerId
             reply = await send<CaptureReply>({ type: "capture", drafts: [draft], evaluate: true })
             saved = reply.inserted > 0 ? "inserted" : reply.updated > 0 ? "updated" : "skipped"
           }
           const items = reply?.items ?? (await send<CaptureReply["items"]>({ type: "lookup", externalIds: [externalId] }))
+          employerAccounts = await employers([employerId])
           const item = items.find((i) => i.externalId === externalId)
           show({ status: "ok", item, saved }, settings)
           await responses?.maybeOpen(settings).catch((error) => console.warn("[otbor] open response", error))
@@ -70,8 +99,12 @@ export default defineContentScript({
           const items = settings.autoCapture
             ? (await send<CaptureReply>({ type: "capture", drafts, evaluate: false })).items
             : await send<CaptureReply["items"]>({ type: "lookup", externalIds: ids })
+          employerAccounts = await employers([
+            ...drafts.map((d) => d.employer?.externalId),
+            ...Array.from(document.querySelectorAll("[data-qa='vacancy-serp__vacancy']"), (card) => employerExternalIdOf(card))
+          ])
           cards = new Map(items.map((i) => [i.externalId, i]))
-          paintCards(cards, settings.webUrl)
+          paintCards(cards, settings.webUrl, employerAccounts)
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
@@ -100,11 +133,11 @@ export default defineContentScript({
           responses?.check()
           if (pageKind() === "search") lazyImages()
           if (running) return
-          if (pageKind() === "search" && cards.size > 0 && hasUnpaintedCards()) {
-            void loadSettings().then((settings) => paintCards(cards, settings.webUrl))
+          if (pageKind() === "search" && (cards.size > 0 || employerAccounts.size > 0) && hasUnpaintedCards()) {
+            void loadSettings().then((settings) => paintCards(cards, settings.webUrl, employerAccounts))
           }
           if (pageKind() === "vacancy" && panel !== null && vacancyRowsMissing()) {
-            renderVacancy(panel.state, panel.settings)
+            renderVacancy(panel.state, panel.settings, panel.employers)
           }
         }, 300)
       }).observe(document.body, { childList: true, subtree: true })

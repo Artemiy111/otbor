@@ -1,4 +1,4 @@
-import { defaultHhAccountColor, hhAccountInitials, type VacancyLookupItem } from "@otbor/contract"
+import { defaultHhAccountColor, hhAccountInitials, type EmployerLookupItem, type VacancyLookupItem } from "@otbor/contract"
 import type { Settings } from "@/messages.ts"
 
 /**
@@ -247,17 +247,76 @@ const companyLink = (webUrl: string, employerId: string): HTMLElement => {
   return link
 }
 
-/** Вставляет ссылку после названия компании, если оно найдено и ссылки ещё нет рядом. */
-const insertCompanyLink = (scope: ParentNode, item: VacancyLookupItem, webUrl: string): void => {
-  const employerId = item.vacancy.employerId
-  if (employerId == null) return
+/** Внешний id работодателя из ссылки hh на его страницу. */
+const employerExternalIdOf = (host: Element): string | null =>
+  /\/employer\/(\d+)/.exec(host.getAttribute("href") ?? host.querySelector("a")?.getAttribute("href") ?? "")?.[1] ??
+  null
+
+/**
+ * Кружки аккаунтов, которыми оператор уже откликался в компанию. Это не
+ * кружки конкретной вакансии: они живут возле названия компании и остаются,
+ * даже если у открытой вакансии откликов ещё нет.
+ */
+const companyCircles = (employer: EmployerLookupItem): HTMLElement => {
+  const size = 20
+  const wrap = el("span", `display:inline-flex;align-items:center;gap:3px;margin-left:8px;vertical-align:middle`)
+  wrap.setAttribute(MARK, "")
+  wrap.title = "Отклики в эту компанию"
+  for (const account of employer.accounts) {
+    const name = account.hhAccountName ?? account.hhAccountId.slice(0, 8)
+    const color = account.hhAccountColor ?? defaultHhAccountColor(account.hhAccountId)
+    const status = account.lastHhStatus === null
+      ? null
+      : (HH_STATUS[account.lastHhStatus]?.text ?? account.lastHhStatus)
+    const circle = el(
+      "span",
+      [
+        "display:inline-flex",
+        "align-items:center",
+        "justify-content:center",
+        `width:${size}px`,
+        `height:${size}px`,
+        "box-sizing:border-box",
+        "border-radius:50%",
+        `background:${color}`,
+        "color:#fff",
+        `font:700 ${Math.round(size * 0.42)}px/1 system-ui,sans-serif`,
+        "letter-spacing:.02em",
+        "box-shadow:0 0 0 2px #fff"
+      ].join(";"),
+      hhAccountInitials(name)
+    )
+    circle.title = [
+      `${name}: откликался в эту компанию`,
+      `Вакансий с откликом: ${account.vacancies}`,
+      ...(status === null ? [] : [`Последний статус: ${status}`])
+    ].join("\n")
+    wrap.append(circle)
+  }
+  return wrap
+}
+
+/**
+ * Вставляет кружки истории компании и ссылку в otbor после названия компании.
+ * Работает и без записи вакансии в базе: внешний id берётся из ссылки hh.
+ */
+const insertCompanyMarks = (
+  scope: ParentNode,
+  employerAccounts: ReadonlyMap<string, EmployerLookupItem>,
+  webUrl: string,
+  employerId?: string | null
+): void => {
   const name = scope.querySelector(
     "[data-qa='vacancy-company-name'], [data-qa='vacancy-serp__vacancy-employer']"
   )
   if (name === null) return
-  // Если название обёрнуто в ссылку, ставим нашу после обёртки, а не внутрь чужой ссылки.
+  // Если название обёрнуто в ссылку, ставим наше после обёртки, а не внутрь чужой ссылки.
   const host = name.closest("a") ?? name
-  host.after(companyLink(webUrl, employerId))
+  const externalId = employerExternalIdOf(host)
+  const employer = externalId === null ? undefined : employerAccounts.get(externalId)
+  const circles = employer === undefined || employer.accounts.length === 0 ? null : companyCircles(employer)
+  if (circles !== null) host.after(circles)
+  if (employerId != null) (circles ?? host).after(companyLink(webUrl, employerId))
 }
 
 /* ------------------------------ search cards ------------------------------ */
@@ -303,12 +362,13 @@ const paintCard = (
   card: Element,
   item: VacancyLookupItem | undefined,
   template: Element | null,
-  webUrl: string
+  webUrl: string,
+  employerAccounts: ReadonlyMap<string, EmployerLookupItem>
 ): void => {
   card.querySelectorAll(`[${MARK}]`).forEach((node) => node.remove())
   card.setAttribute(DONE, "")
+  insertCompanyMarks(card, employerAccounts, webUrl, item?.vacancy.employerId)
   if (item === undefined) return
-  insertCompanyLink(card, item, webUrl)
   const tags = cardTags(item)
   const accounts = byAccount(item.applications)
   if (tags.length === 0 && accounts.length === 0) return
@@ -330,13 +390,17 @@ const paintCard = (
   anchor?.before(row)
 }
 
-export const paintCards = (items: ReadonlyMap<string, VacancyLookupItem>, webUrl: string): void => {
+export const paintCards = (
+  items: ReadonlyMap<string, VacancyLookupItem>,
+  webUrl: string,
+  employerAccounts: ReadonlyMap<string, EmployerLookupItem> = new Map()
+): void => {
   const template = document.querySelector("[class*='magritte-tag']:not([data-otbor])")
   for (const card of document.querySelectorAll("[data-qa='vacancy-serp__vacancy']")) {
     const id = /\/vacancy\/(\d+)/.exec(
       card.querySelector("a[data-qa='serp-item__title']")?.getAttribute("href") ?? ""
     )?.[1]
-    paintCard(card, id === undefined ? undefined : items.get(id), template, webUrl)
+    paintCard(card, id === undefined ? undefined : items.get(id), template, webUrl, employerAccounts)
   }
 }
 
@@ -452,7 +516,11 @@ const syncButton = (): HTMLElement => {
   return button
 }
 
-export const renderVacancy = (state: PanelState, settings: Settings): void => {
+export const renderVacancy = (
+  state: PanelState,
+  settings: Settings,
+  employerAccounts: ReadonlyMap<string, EmployerLookupItem> = new Map()
+): void => {
   document.querySelectorAll(`[${MARK}]`).forEach((node) => node.remove())
   const template = rowTemplate()
   const anchor =
@@ -462,6 +530,8 @@ export const renderVacancy = (state: PanelState, settings: Settings): void => {
   const fallbackHost = document.querySelector("[data-qa='vacancy-title']")?.parentElement ?? null
   const rows: Array<HTMLElement> = []
 
+  insertCompanyMarks(document, employerAccounts, settings.webUrl, state.item?.vacancy.employerId)
+
   if (state.status === "loading") {
     rows.push(makeRow(template, "otbor", "сохраняю…", "muted"))
   } else if (state.status === "offline") {
@@ -469,7 +539,6 @@ export const renderVacancy = (state: PanelState, settings: Settings): void => {
   } else if (state.status === "error") {
     rows.push(makeRow(template, "otbor", state.message ?? "ошибка", "bad"))
   } else if (state.item !== undefined) {
-    insertCompanyLink(document, state.item, settings.webUrl)
     const href = `${settings.webUrl}/vacancies/${state.item.vacancy.id}`
     rows.push(makeRow(template, "otbor", state.saved === "inserted" ? "сохранено, открыть" : "в базе, открыть", "muted", href))
     for (const fact of factsFor(state.item)) rows.push(makeRow(template, fact.label, fact.value, fact.tone))

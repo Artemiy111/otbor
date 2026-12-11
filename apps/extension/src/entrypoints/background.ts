@@ -44,6 +44,8 @@ const handle = async (request: Request): Promise<unknown> => {
       return call((api) => api.SystemHealth())
     case "lookup":
       return lookup(request.externalIds)
+    case "employers":
+      return call((api) => api.EmployersLookup({ externalIds: request.externalIds }))
     case "drafts":
       return call((api) => api.VacancyBrowserDrafts({ externalId: request.externalId, hhid: request.hhid }))
     case "record":

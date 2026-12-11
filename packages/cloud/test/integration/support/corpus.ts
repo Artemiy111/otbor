@@ -76,3 +76,13 @@ export const corpusIngest = (userId: string, drafts: ReadonlyArray<VacancyDraft>
       return yield* corpus.ingest(drafts)
     })
   )
+
+/** История откликов компании для кружков в расширении. */
+export const employersLookup = (userId: string, externalIds: ReadonlyArray<string>) =>
+  runAs(
+    userId,
+    Effect.gen(function*() {
+      const corpus = yield* CorpusService
+      return yield* corpus.employersLookup(externalIds)
+    })
+  )

@@ -38,6 +38,17 @@ export const pageKind = (url: URL = new URL(location.href)): PageKind => {
 export const externalIdOf = (url: URL = new URL(location.href)): string | null =>
   /^\/vacancy\/(\d+)/.exec(url.pathname)?.[1] ?? null
 
+/** Внешний id компании из ссылки hh рядом с названием (или из карточки поиска). */
+export const employerExternalIdOf = (scope: ParentNode = document): string | null => {
+  const name = scope.querySelector(
+    "[data-qa='vacancy-company-name'], [data-qa='vacancy-serp__vacancy-employer']"
+  )
+  const host = name?.closest("a") ?? name
+  return /\/employer\/(\d+)/.exec(
+    host?.getAttribute("href") ?? host?.querySelector("a")?.getAttribute("href") ?? ""
+  )?.[1] ?? null
+}
+
 /** `fresh` forces a re-read of the server HTML (hh changed the URL without a reload). */
 const stateHtml = async (fresh: boolean): Promise<string> => {
   if (!fresh) {

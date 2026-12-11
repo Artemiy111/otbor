@@ -1,6 +1,7 @@
 import type {
   ApiError,
   EmployerDetail,
+  EmployerLookupItem,
   EmployerSummary,
   HydrationTarget,
   IngestResult,
@@ -199,6 +200,10 @@ export interface CorpusServiceShape {
     ApiError
   >
   readonly employer: (id: string) => Effect.Effect<EmployerDetail, ApiError>
+  /** История откликов в компании по внешним id работодателей, для расширения. */
+  readonly employersLookup: (
+    externalIds: ReadonlyArray<string>
+  ) => Effect.Effect<ReadonlyArray<EmployerLookupItem>, ApiError>
 }
 
 export class CorpusService extends Context.Service<CorpusService, CorpusServiceShape>()(
@@ -460,6 +465,11 @@ export class CorpusService extends Context.Service<CorpusService, CorpusServiceS
           return detail
         })
 
+      const employersLookup: CorpusServiceShape["employersLookup"] = (externalIds) =>
+        database
+          .asUser(currentUser.userId, (tx) => EmployerRepository.lookupRespondedAccounts(tx, externalIds))
+          .pipe(Effect.mapError(toStorageError("employer.lookup")))
+
       return CorpusService.of({
         ingest,
         list,
@@ -470,7 +480,8 @@ export class CorpusService extends Context.Service<CorpusService, CorpusServiceS
         rematchStatus,
         hydrationTargets,
         employers,
-        employer
+        employer,
+        employersLookup
       })
     })
   )
