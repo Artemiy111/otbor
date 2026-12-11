@@ -6,15 +6,30 @@ import {
   findModelOption,
   resolveAgents,
   resolveClaudeAdapterBin,
+  resolveCodexAdapterBin,
   signedOutMessage
 } from "../src/index.ts"
 
 describe("resolveAgents", () => {
-  test("ships opencode and claude, opencode first and default", () => {
+  test("ships opencode, claude and codex, opencode first and default", () => {
     const { agents, defaultId } = resolveAgents({})
-    expect(agents.map((agent) => agent.id)).toEqual(["opencode", "claude"])
+    expect(agents.map((agent) => agent.id)).toEqual(["opencode", "claude", "codex"])
     expect(defaultId).toBe("opencode")
     expect(agents[0]).toMatchObject({ command: "opencode", args: ["acp"] })
+  })
+
+  test("codex запускается через установленный адаптер в режиме чтения", () => {
+    const bin = resolveCodexAdapterBin()
+    expect(bin).not.toBeNull()
+    const codex = resolveAgents({}).agents.find((agent) => agent.id === "codex")!
+    expect(codex.command).toBe("node")
+    expect(codex.args).toEqual([bin!])
+    expect(codex.env?.INITIAL_AGENT_MODE).toBe("read-only")
+    expect(JSON.parse(codex.env!.CODEX_CONFIG!)).toMatchObject({
+      features: { shell_tool: false, apps: false, multi_agent: false },
+      web_search: "disabled",
+      project_doc_max_bytes: 0
+    })
   })
 
   test("OTBOR_ACP_BIN is the opencode binary", () => {

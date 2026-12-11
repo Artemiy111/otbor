@@ -23,6 +23,7 @@ export {
   builtinAgents,
   resolveAgents,
   resolveClaudeAdapterBin,
+  resolveCodexAdapterBin,
   signedOutMessage,
   type AcpAgentDef,
   type AgentEnv,

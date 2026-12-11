@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed } from "vue"
 import { cn } from "@/shared/lib"
+import ProviderLogo from "@/shared/ui/provider-logo/ProviderLogo.vue"
 
 const props = withDefaults(defineProps<{ harness: string | null | undefined; class?: string }>(), {
   class: undefined
 })
 
-/** Нормализованный id харнеса: `claude`, `opencode` или что-то неизвестное. */
+/** Нормализованный id известного харнеса. */
 const kind = computed(() => {
   const id = (props.harness ?? "").toLowerCase()
   if (id.includes("claude")) return "claude"
   if (id.includes("opencode")) return "opencode"
+  if (id.includes("codex")) return "codex"
   return "other"
 })
 const initial = computed(() => (props.harness ?? "?").slice(0, 1).toUpperCase())
@@ -23,6 +25,7 @@ const initial = computed(() => (props.harness ?? "?").slice(0, 1).toUpperCase())
         'inline-flex size-10 shrink-0 items-center justify-center rounded-lg border',
         kind === 'claude' && 'border-[#d97757]/30 bg-[#d97757]/10 text-[#d97757]',
         kind === 'opencode' && 'border-border bg-foreground text-background',
+        kind === 'codex' && 'border-border bg-muted text-foreground',
         kind === 'other' && 'border-border bg-muted text-muted-foreground',
         props.class
       )
@@ -40,6 +43,7 @@ const initial = computed(() => (props.harness ?? "?").slice(0, 1).toUpperCase())
       <path d="M5 4h14v16H5z" stroke="currentColor" stroke-width="2.4" />
       <path d="M9 9h6v6H9z" fill="currentColor" opacity=".45" />
     </svg>
+    <ProviderLogo v-else-if="kind === 'codex'" provider="codex" class="size-[60%]" />
     <span v-else class="text-sm font-semibold">{{ initial }}</span>
   </span>
 </template>

@@ -268,7 +268,7 @@ const phaseTone = computed(() => {
 
 const num = (value: number | null | undefined): string | null =>
   value === null || value === undefined ? null : value.toLocaleString("ru-RU")
-const harnessNames: Record<string, string> = { claude: "Claude Code", opencode: "OpenCode" }
+const harnessNames: Record<string, string> = { claude: "Claude Code", opencode: "OpenCode", codex: "Codex" }
 const writer = computed(() => {
   const writing = data.value?.writing
   if (!kit.value) return null

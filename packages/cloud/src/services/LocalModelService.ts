@@ -52,7 +52,7 @@ const captchaShotsDir = (): string => {
 }
 
 /** Эти id заняты ACP-агентами каталога: задача с ними пошла бы мимо сервера. */
-const RESERVED_IDS: ReadonlyArray<string> = ["opencode", "claude"]
+const RESERVED_IDS: ReadonlyArray<string> = ["opencode", "claude", "codex"]
 const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/i
 
 const invalid = (message: string) => new InvalidInput({ message: `local model: ${message}` })
@@ -194,7 +194,7 @@ export class LocalModelService extends Context.Service<LocalModelService, LocalM
           const endpoint = readOpenAiStore().find((item) => item.id === settings.harnessId)
           if (endpoint === undefined) {
             return failure(
-              `«${settings.harnessId}» не локальный сервер: агенты (opencode, claude) запускает харнес, поэтому проверка пройдёт на настоящей капче`
+              `«${settings.harnessId}» не локальный сервер: агенты (opencode, claude, codex) запускает харнес, поэтому проверка пройдёт на настоящей капче`
             )
           }
           const dir = captchaShotsDir()

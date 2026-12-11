@@ -79,17 +79,34 @@ export const resolveClaudeAdapterBin = (): string | null => {
   }
 }
 
+/** Путь к установленной ACP-обёртке Codex. */
+export const resolveCodexAdapterBin = (): string | null => {
+  try {
+    const require = createRequire(import.meta.url)
+    const pkgPath = require.resolve("@agentclientprotocol/codex-acp/package.json")
+    const pkg = require(pkgPath) as { readonly bin?: string | Readonly<Record<string, string>> }
+    const bin = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.["codex-acp"]
+    return bin === undefined ? null : join(dirname(pkgPath), bin)
+  } catch {
+    return null
+  }
+}
+
 export interface BuiltinAgentOptions {
   /** Binary for the `opencode` agent (`OTBOR_ACP_BIN`). */
   readonly opencodeBin?: string
   /** Override for the adapter script (tests). */
   readonly claudeAdapterBin?: string | null
+  readonly codexAdapterBin?: string | null
 }
 
 export const builtinAgents = (options: BuiltinAgentOptions = {}): ReadonlyArray<AcpAgentDef> => {
   const adapter = options.claudeAdapterBin === undefined
     ? resolveClaudeAdapterBin()
     : options.claudeAdapterBin
+  const codexAdapter = options.codexAdapterBin === undefined
+    ? resolveCodexAdapterBin()
+    : options.codexAdapterBin
   return [
     {
       id: "opencode",
@@ -113,6 +130,20 @@ export const builtinAgents = (options: BuiltinAgentOptions = {}): ReadonlyArray<
       },
       unsetEnv: CLAUDE_UNSET_ENV,
       sessionMeta: CLAUDE_SESSION_META
+    },
+    {
+      id: "codex",
+      name: "Codex",
+      command: "node",
+      args: [codexAdapter ?? "codex-acp-not-installed"],
+      env: {
+        INITIAL_AGENT_MODE: "read-only",
+        CODEX_CONFIG: JSON.stringify({
+          features: { shell_tool: false, apps: false, multi_agent: false },
+          web_search: "disabled",
+          project_doc_max_bytes: 0
+        })
+      }
     }
   ]
 }

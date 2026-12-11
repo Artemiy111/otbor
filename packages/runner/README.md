@@ -21,8 +21,12 @@ The saved registration lives in `~/.otbor/runner.json` (0600). CLI flags
 
 The ACP agent itself is configured by the `@otbor/acp` package:
 `OTBOR_ACP_BIN` (default `opencode`), `OTBOR_ACP_CWD` and
-`OTBOR_ACP_TIMEOUT_SECONDS`. Agents: `opencode` and `claude` (Claude Code through
-`@agentclientprotocol/claude-agent-acp`, on the local `claude` subscription login);
+`OTBOR_ACP_TIMEOUT_SECONDS`. Agents: `opencode`, `claude` (Claude Code through
+`@agentclientprotocol/claude-agent-acp`), and `codex` (through
+`@agentclientprotocol/codex-acp` and its bundled Codex app-server). Codex uses
+the local Codex login; run `codex login` as the runner user if needed. Its ACP
+session starts in read-only mode, with shell, apps, web search and multi-agent
+disabled. `CODEX_PATH` can select another Codex binary;
 `OTBOR_ACP_AGENTS` (JSON array) overrides or adds agents. An inference job picks
 its agent, model and effort with `harness`, `model`, `effort` in the payload, and
 the runner reports a catalog of what the harnesses can run every 30 minutes.
@@ -96,7 +100,7 @@ leading `<think>…</think>` block is dropped. `OTBOR_OPENAI_TIMEOUT_SECONDS`
 ## Captcha recognition
 
 When hh shows a captcha, the browser driver can read it with any harness from
-the catalog (a local OpenAI-compatible server, `opencode`, `claude`). Pick the
+the catalog (a local OpenAI-compatible server, `opencode`, `claude`, `codex`). Pick the
 harness and model on the Settings page; they are stored in
 `~/.otbor/captcha.json` and read on every captcha, so no restart is needed. The
 selected `language` (`en` by default, or `ru`) makes the driver click hh's
